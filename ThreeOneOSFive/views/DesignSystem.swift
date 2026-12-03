@@ -280,7 +280,7 @@ private struct PulsingBrandTitle: View {
     @State private var isGlowing = false
 
     var body: some View {
-        Text("EXTERNAL BLAZED X")
+        Text("𝐄𝐗𝐓𝐄𝐑𝐍𝐀𝐋 𝐁𝐋𝐙𝐗")
             .font(.headline.weight(.heavy))
             .lineLimit(1)
             .minimumScaleFactor(0.72)
