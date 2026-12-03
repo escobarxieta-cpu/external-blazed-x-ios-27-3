@@ -802,16 +802,100 @@ enum ContainerStore {
     private static let leakLock = NSLock()
     private static var leakedAppContainers: [String]?
 
+    private struct ContainerPathSnapshot: Codable {
+        let version: Int
+        let osBuild: String
+        let paths: [String]
+    }
+
+    private static let containerPathCacheVersion = 1
+
+    private static func containerPathCacheURL() -> URL {
+        let fileManager = FileManager.default
+        let base = (try? fileManager.url(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask,
+            appropriateFor: nil,
+            create: true
+        )) ?? fileManager.temporaryDirectory
+        return base
+            .appendingPathComponent("SupportPatch", isDirectory: true)
+            .appendingPathComponent("application-container-paths.json")
+    }
+
+    private static func validatedApplicationContainerPaths(_ paths: [String]) -> [String] {
+        var seen = Set<String>()
+        return paths.compactMap { rawPath in
+            let path = ContainerDiscoveryMerger.canonicalPath(rawPath)
+            guard isApplicationContainerPath(path), seen.insert(path).inserted else { return nil }
+            return path
+        }
+    }
+
+    /// Must be called while leakLock is held. Access tokens are intentionally
+    /// not persisted; callers reacquire access for each container they use.
+    private static func restorePersistedApplicationContainers() {
+        guard leakedAppContainers == nil else { return }
+        let url = containerPathCacheURL()
+        guard let data = try? Data(contentsOf: url),
+              let snapshot = try? JSONDecoder().decode(ContainerPathSnapshot.self, from: data),
+              snapshot.version == containerPathCacheVersion,
+              snapshot.osBuild == AppInfo.osBuild else {
+            return
+        }
+        let paths = validatedApplicationContainerPaths(snapshot.paths)
+        guard !paths.isEmpty else {
+            try? FileManager.default.removeItem(at: url)
+            return
+        }
+        leakedAppContainers = paths
+        log("enumerate: restored \(paths.count) cached application containers")
+    }
+
+    private static func persistApplicationContainers(_ paths: [String]) {
+        let url = containerPathCacheURL()
+        do {
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            let snapshot = ContainerPathSnapshot(
+                version: containerPathCacheVersion,
+                osBuild: AppInfo.osBuild,
+                paths: paths
+            )
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            try encoder.encode(snapshot).write(to: url, options: .atomic)
+        } catch {
+            log("enumerate: could not persist container cache: \(error.localizedDescription)")
+        }
+    }
+
     static var cachedApplicationContainerCount: Int? {
         leakLock.lock()
         defer { leakLock.unlock() }
+        restorePersistedApplicationContainers()
         guard let leakedAppContainers, !leakedAppContainers.isEmpty else { return nil }
         return leakedAppContainers.count
     }
 
     /// Warms the Data Containers list so the first patch does not have to scan.
     static func preloadApplicationContainers() -> Int {
-        enumerateDirectories(path: appDataRoot).count
+        let rawPaths = shouldUseWorseQuery
+            ? pathleakApplicationContainers(forceRefresh: true)
+            : enumerateDirectories(path: appDataRoot)
+        let discovered = validatedApplicationContainerPaths(rawPaths)
+        leakLock.lock()
+        defer { leakLock.unlock() }
+        if !discovered.isEmpty {
+            leakedAppContainers = discovered
+            persistApplicationContainers(discovered)
+            log("enumerate: persisted \(discovered.count) application containers")
+            return discovered.count
+        }
+        restorePersistedApplicationContainers()
+        return leakedAppContainers?.count ?? 0
     }
 
     /// Containermanager already knows bundle id → path. Asking it is instant.
@@ -838,17 +922,19 @@ enum ContainerStore {
 
     /// Same listing Erosion uses for Data Containers: pathleak up to a file created just now.
     /// bad_query_list stops at inode 2_000_000, which misses newer apps such as CapCut and Free Fire.
-    private static func pathleakApplicationContainers() -> [String] {
+    private static func pathleakApplicationContainers(forceRefresh: Bool = false) -> [String] {
         leakLock.lock()
         defer { leakLock.unlock() }
-        if let leakedAppContainers, !leakedAppContainers.isEmpty {
+        restorePersistedApplicationContainers()
+        if !forceRefresh, let leakedAppContainers, !leakedAppContainers.isEmpty {
             return leakedAppContainers
         }
 
-        let indexed = indexedApplicationContainers()
+        let indexed = validatedApplicationContainerPaths(indexedApplicationContainers())
         if !indexed.isEmpty {
             log("enumerate: container index \(indexed.count) application containers")
             leakedAppContainers = indexed
+            persistApplicationContainers(indexed)
             return indexed
         }
 
@@ -867,10 +953,11 @@ enum ContainerStore {
         }
         let baseline = UInt64(info.st_ino)
         log("enumerate: pathleak baseline inode \(baseline)")
-        let leaked = (pathleak(appDataRoot, baseline) as? [String]) ?? []
+        let leaked = validatedApplicationContainerPaths((pathleak(appDataRoot, baseline) as? [String]) ?? [])
         log("enumerate: pathleak \(appDataRoot) -> \(leaked.count) entries")
         if !leaked.isEmpty {
             leakedAppContainers = leaked
+            persistApplicationContainers(leaked)
         }
         return leaked
     }
