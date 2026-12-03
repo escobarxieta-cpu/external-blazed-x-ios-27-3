@@ -147,8 +147,7 @@ struct OnboardingView: View {
             Spacer(minLength: 10)
             AppLogo(size: 96)
             VStack(spacing: 10) {
-                Text(language.text("onboarding.welcome_title"))
-                    .font(.title2.weight(.bold))
+                PulsingBrandTitle(title: language.text("onboarding.welcome_title"))
                     .multilineTextAlignment(.center)
                 Text(language.text("onboarding.welcome_message"))
                     .font(.body)

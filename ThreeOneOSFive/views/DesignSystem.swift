@@ -276,11 +276,12 @@ struct BrandHeaderView: View {
     }
 }
 
-private struct PulsingBrandTitle: View {
+struct PulsingBrandTitle: View {
+    var title = "𝐄𝐗𝐓𝐄𝐑𝐍𝐀𝐋 𝐁𝐋𝐀𝐙𝐄𝐃 𝐗"
     @State private var isGlowing = false
 
     var body: some View {
-        Text("𝐄𝐗𝐓𝐄𝐑𝐍𝐀𝐋 𝐁𝐋𝐙𝐗")
+        Text(title)
             .font(.headline.weight(.heavy))
             .lineLimit(1)
             .minimumScaleFactor(0.72)
