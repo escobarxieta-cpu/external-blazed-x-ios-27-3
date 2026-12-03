@@ -255,13 +255,14 @@ struct AppLogo: View {
 
 struct BrandHeaderView: View {
     var logoSize: CGFloat = 70
+    var title: String = "𝐄𝐗𝐓𝐄𝐑𝐍𝐀𝐋 𝐁𝐋𝐀𝐙𝐄𝐃 𝐗"
     var subtitle: String? = nil
 
     var body: some View {
         HStack(spacing: 14) {
             AppLogo(size: logoSize)
             VStack(alignment: .leading, spacing: 4) {
-                PulsingBrandTitle()
+                PulsingBrandTitle(title: title)
                 if let subtitle {
                     Text(subtitle)
                         .font(.subheadline)

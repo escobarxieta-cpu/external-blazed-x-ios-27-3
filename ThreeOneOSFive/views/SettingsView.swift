@@ -28,7 +28,8 @@ struct SettingsView: View {
             Form {
                 Section {
                     BrandHeaderView(
-                        logoSize: 62,
+                        logoSize: 70,
+                        title: "𝐄𝐗𝐓𝐄𝐑𝐍𝐀𝐋 𝐁𝐋𝐀𝐙𝐄𝐃 𝐗",
                         subtitle: language.text("common.version", appVersion)
                     )
                     .listRowBackground(Color.clear)

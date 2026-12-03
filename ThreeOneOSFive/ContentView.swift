@@ -148,7 +148,10 @@ private struct DashboardView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 10) {
-                    BrandHeaderView(logoSize: 54)
+                    BrandHeaderView(
+                        logoSize: 70,
+                        title: "𝐄𝐗𝐓𝐄𝐑𝐍𝐀𝐋 𝐁𝐋𝐀𝐙𝐄𝐃 𝐗"
+                    )
                         .padding(.horizontal, AppTheme.pageInset)
                         .padding(.top, 4)
                     deviceSection
