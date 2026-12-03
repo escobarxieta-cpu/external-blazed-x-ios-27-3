@@ -287,18 +287,6 @@ NSDictionary *appInfoForBundleID(NSString *bundleID) {
     NSBundle *applicationBundle = bundleURL ? [NSBundle bundleWithURL:bundleURL] : nil;
     NSDictionary *localizedInfo = applicationBundle.localizedInfoDictionary;
     NSDictionary *bundleInfo = applicationBundle.infoDictionary;
-    BOOL bundleIsDirectory = NO;
-    BOOL bundleExists = bundleURL.isFileURL &&
-        [[NSFileManager defaultManager] fileExistsAtPath:bundleURL.path isDirectory:&bundleIsDirectory] &&
-        bundleIsDirectory &&
-        [applicationBundle.bundleIdentifier isEqualToString:bundleID];
-    NSString *executableName = bundleInfo[@"CFBundleExecutable"];
-    NSString *executablePath = executableName.length > 0
-        ? [bundleURL.path stringByAppendingPathComponent:executableName]
-        : nil;
-    BOOL executableExists = executablePath.length > 0 &&
-        [[NSFileManager defaultManager] isExecutableFileAtPath:executablePath];
-    result[@"installed"] = @(bundleExists && executableExists);
     NSString *bundleName = stringForFirstKey(localizedInfo, @[
         @"CFBundleDisplayName", @"CFBundleName"
     ]);

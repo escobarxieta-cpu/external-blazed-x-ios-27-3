@@ -327,9 +327,8 @@ private extension FreeFireGame {
     static func isBundleInstalled(_ bundleID: String) -> Bool {
         if let info = appInfoForBundleID(bundleID) as? [String: Any],
            let found = info["found"] as? NSNumber,
-           found.boolValue,
-           let installed = info["installed"] as? NSNumber {
-            return installed.boolValue
+           found.boolValue {
+            return true
         }
         return false
     }
