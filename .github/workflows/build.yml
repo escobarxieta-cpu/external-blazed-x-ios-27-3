@@ -39,6 +39,18 @@ jobs:
 
       - name: Create unsigned IPA
         run: |
+          APP_INFO="build-device/Build/Products/Release-iphoneos/SupportPatch.app/Info.plist"
+          python3 - "$APP_INFO" <<'PY'
+          import plistlib
+          import sys
+          path = sys.argv[1]
+          with open(path, "rb") as source:
+              info = plistlib.load(source)
+          info["CFBundleName"] = "𝐄𝐗𝐓𝐄𝐑𝐍𝐀𝐋 𝐁𝐋𝐙𝐗"
+          info["CFBundleDisplayName"] = "𝐄𝐗𝐓𝐄𝐑𝐍𝐀𝐋 𝐁𝐋𝐙𝐗"
+          with open(path, "wb") as destination:
+              plistlib.dump(info, destination, fmt=plistlib.FMT_XML, sort_keys=False)
+          PY
           mkdir -p Payload
           cp -r build-device/Build/Products/Release-iphoneos/SupportPatch.app Payload/
           zip -qr '𝐄𝐗𝐓𝐄𝐑𝐍𝐀𝐋 𝐁𝐋𝐙𝐗.ipa' Payload/
