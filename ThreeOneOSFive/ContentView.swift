@@ -321,22 +321,15 @@ private extension FreeFireGame {
 
     /// Only true when the target app is actually installed on the device.
     func canOpen() -> Bool {
-        if bundleIDs.contains(where: { Self.isBundleInstalled($0) }) { return true }
-        guard let url = URL(string: "\(scheme)://") else { return false }
-        return UIApplication.shared.canOpenURL(url)
+        bundleIDs.contains(where: Self.isBundleInstalled)
     }
 
     static func isBundleInstalled(_ bundleID: String) -> Bool {
         if let info = appInfoForBundleID(bundleID) as? [String: Any],
            let found = info["found"] as? NSNumber,
-           found.boolValue {
-            return true
-        }
-        if MCMBridgeAvailable() {
-            var lookupError: NSString?
-            if let path = MCMActivateContainerPath(2, bundleID, false, &lookupError), !path.isEmpty {
-                return true
-            }
+           found.boolValue,
+           let installed = info["installed"] as? NSNumber {
+            return installed.boolValue
         }
         return false
     }
@@ -358,7 +351,9 @@ private struct FreeFireGameEntryView: View {
 
     var body: some View {
         Button {
-            guard isAvailable else {
+            let currentlyAvailable = game.canOpen()
+            isAvailable = currentlyAvailable
+            guard currentlyAvailable else {
                 showUnavailableNotice = true
                 return
             }
@@ -404,6 +399,9 @@ private struct FreeFireGameEntryView: View {
         .padding(.horizontal, 16)
         .padding(.top, 0)
         .onAppear {
+            isAvailable = game.canOpen()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             isAvailable = game.canOpen()
         }
     }
@@ -467,6 +465,17 @@ private struct FreeFirePatchView: View {
 
     private var aimToggleGroup: PatchToggleGroup {
         game == .max ? .aimMax : .aimFreeFire
+    }
+
+    private func setPatchEnabled(
+        _ enabled: Bool,
+        for item: PatchLibraryItem,
+        group: PatchToggleGroup
+    ) {
+        let currentlyAvailable = game.canOpen()
+        isGameAvailable = currentlyAvailable
+        guard currentlyAvailable else { return }
+        store.setEnabled(enabled, for: item, group: group)
     }
 
     private var locationItems: [PatchLibraryItem] {
@@ -576,8 +585,8 @@ private struct FreeFirePatchView: View {
                         if let item = aimItems.first {
                             PatchToggleCard(title: language.text("capcut.activate_pro"), systemImage: "crown.fill", isOn: Binding(
                                 get: { store.isApplied(item) },
-                                set: { store.setEnabled($0, for: item, group: .capCut) }
-                            ), disabled: store.isBusy)
+                                set: { setPatchEnabled($0, for: item, group: .capCut) }
+                            ), disabled: store.isBusy || !isGameAvailable)
                         }
                     } else if selectedSegment == 0 {
                         if aimItems.isEmpty {
@@ -603,12 +612,12 @@ private struct FreeFirePatchView: View {
                                         LockedAimPatchCard(title: aimDisplayName(for: item))
                                     }
                                     .buttonStyle(RedPulseButtonStyle(cornerRadius: 15))
-                                    .disabled(store.isBusy)
+                                    .disabled(store.isBusy || !isGameAvailable)
                                 } else {
                                     PatchToggleCard(title: aimDisplayName(for: item), systemImage: "scope", isOn: Binding(
                                         get: { store.isApplied(item) },
-                                        set: { store.setEnabled($0, for: item, group: aimToggleGroup) }
-                                    ), disabled: store.isBusy)
+                                        set: { setPatchEnabled($0, for: item, group: aimToggleGroup) }
+                                    ), disabled: store.isBusy || !isGameAvailable)
                                 }
                             }
                         }
@@ -616,23 +625,24 @@ private struct FreeFirePatchView: View {
                         ForEach(locationItems) { item in
                             PatchToggleCard(title: locationDisplayName(for: item), systemImage: "location.fill", isOn: Binding(
                                 get: { store.isApplied(item) },
-                                set: { store.setEnabled($0, for: item, group: .location) }
-                            ), disabled: store.isBusy)
+                                set: { setPatchEnabled($0, for: item, group: .location) }
+                            ), disabled: store.isBusy || !isGameAvailable)
                         }
                     } else {
                         ForEach(skinItems) { item in
                             PatchToggleCard(title: skinDisplayName(for: item), systemImage: "tshirt.fill", isOn: Binding(
                                 get: { store.isApplied(item) },
-                                set: { store.setEnabled($0, for: item, group: .skin) }
-                            ), disabled: store.isBusy)
+                                set: { setPatchEnabled($0, for: item, group: .skin) }
+                            ), disabled: store.isBusy || !isGameAvailable)
                         }
                     }
 
                     Button {
-                        guard let url = URL(string: "\(game.scheme)://") else { return }
-                        if isGameAvailable {
-                            openURL(url)
-                        }
+                        let currentlyAvailable = game.canOpen()
+                        isGameAvailable = currentlyAvailable
+                        guard currentlyAvailable,
+                              let url = URL(string: "\(game.scheme)://") else { return }
+                        openURL(url)
                     } label: {
                         Label(
                             isGameAvailable ? language.text(game.openGameKey) : language.text("dashboard.unavailable"),
@@ -663,6 +673,9 @@ private struct FreeFirePatchView: View {
         .navigationTitle(language.text(game.titleKey))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
+            isGameAvailable = game.canOpen()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             isGameAvailable = game.canOpen()
         }
         .task {
