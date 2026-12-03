@@ -254,7 +254,7 @@ struct AppLogo: View {
 }
 
 struct BrandHeaderView: View {
-    var logoSize: CGFloat = 62
+    var logoSize: CGFloat = 70
     var subtitle: String? = nil
 
     var body: some View {
