@@ -22,14 +22,12 @@ enum KeyAuthConfiguration {
 final class LicenseAuthState: ObservableObject {
     @Published private(set) var isAuthorized = false
     @Published private(set) var isBusy = false
-    @Published private(set) var isValidatingSavedUser = true
+    @Published private(set) var isValidatingSavedLicense = true
     @Published private(set) var statusMessage = ""
     @Published private(set) var expiresAt: Date?
-    @Published private(set) var activeUsername: String?
-    @Published var usernameInput = ""
-    @Published var passwordInput = ""
+    @Published var keyInput = ""
 
-    private let keychain = LoginCredentialsKeychain()
+    private let keychain = LicenseKeychain()
     private let api = KeyAuthLicenseAPI()
     private var restored = false
 
@@ -38,38 +36,31 @@ final class LicenseAuthState: ObservableObject {
         return max(0, Int(ceil(expiresAt.timeIntervalSinceNow / 86_400)))
     }
 
-    func restoreSavedCredentialsIfNeeded() async {
+    func restoreSavedLicenseIfNeeded() async {
         guard !restored else { return }
         restored = true
-        defer { isValidatingSavedUser = false }
-        guard let credentials = keychain.read() else { return }
-        usernameInput = credentials.username
-        passwordInput = credentials.password
-        await authenticate(username: credentials.username, password: credentials.password, saveOnSuccess: false)
+        defer { isValidatingSavedLicense = false }
+        keychain.deleteLegacyLoginCredentials()
+        guard let savedKey = keychain.read() else { return }
+        await authenticate(key: savedKey, saveOnSuccess: false)
     }
 
-    func login() async {
-        await authenticate(username: usernameInput, password: passwordInput, saveOnSuccess: true)
+    func activate() async {
+        await authenticate(key: keyInput, saveOnSuccess: true)
     }
 
     func signOut() {
         keychain.delete()
         isAuthorized = false
         expiresAt = nil
-        activeUsername = nil
-        usernameInput = ""
-        passwordInput = ""
+        keyInput = ""
         statusMessage = NSLocalizedString("license.status.not_active", comment: "")
     }
 
-    private func authenticate(username rawUsername: String, password: String, saveOnSuccess: Bool) async {
-        let username = rawUsername.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !username.isEmpty else {
-            statusMessage = NSLocalizedString("license.error.empty_username", comment: "")
-            return
-        }
-        guard !password.isEmpty else {
-            statusMessage = NSLocalizedString("license.error.empty_password", comment: "")
+    private func authenticate(key rawKey: String, saveOnSuccess: Bool) async {
+        let key = rawKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else {
+            statusMessage = NSLocalizedString("license.error.empty_key", comment: "")
             return
         }
         guard KeyAuthConfiguration.isConfigured else {
@@ -80,25 +71,23 @@ final class LicenseAuthState: ObservableObject {
         isBusy = true
         defer { isBusy = false }
         do {
-            let result = try await api.login(username: username, password: password)
+            let result = try await api.validate(licenseKey: key)
             guard result.success else {
                 isAuthorized = false
                 expiresAt = nil
-                activeUsername = nil
                 statusMessage = result.message
                 return
             }
             isAuthorized = true
             expiresAt = result.expiresAt
-            activeUsername = result.username ?? username
             statusMessage = NSLocalizedString("license.status.active", comment: "")
             if saveOnSuccess {
-                try keychain.save(username: username, password: password)
+                try keychain.save(key)
+                keyInput = ""
             }
         } catch {
             isAuthorized = false
             expiresAt = nil
-            activeUsername = nil
             statusMessage = error.localizedDescription
         }
     }
@@ -107,7 +96,7 @@ final class LicenseAuthState: ObservableObject {
 private struct KeyAuthLicenseAPI {
     private let endpoint = URL(string: "https://keyauth.win/api/1.3/")!
 
-    func login(username: String, password: String) async throws -> LoginValidationResult {
+    func validate(licenseKey: String) async throws -> LicenseValidationResult {
         let sessionID = try await request([
             "type": "init",
             "ver": KeyAuthConfiguration.applicationVersion,
@@ -125,9 +114,8 @@ private struct KeyAuthLicenseAPI {
 
         let hwid = deviceHWID()
         let response = try await request([
-            "type": "login",
-            "username": username,
-            "pass": password,
+            "type": "license",
+            "key": licenseKey,
             "sessionid": session,
             "hwid": hwid,
             "name": KeyAuthConfiguration.applicationName,
@@ -137,19 +125,16 @@ private struct KeyAuthLicenseAPI {
             throw KeyAuthError.invalidResponse
         }
         guard success else {
-            return LoginValidationResult(
+            return LicenseValidationResult(
                 success: false,
-                message: response["message"] as? String ?? NSLocalizedString("license.error.invalid_credentials", comment: ""),
-                username: nil,
+                message: response["message"] as? String ?? NSLocalizedString("license.error.invalid_key", comment: ""),
                 expiresAt: nil
             )
         }
-        let info = response["info"] as? [String: Any] ?? [:]
-        let expiry = Self.expirationDate(from: info)
-        return LoginValidationResult(
+        let expiry = Self.expirationDate(from: response["info"])
+        return LicenseValidationResult(
             success: true,
             message: response["message"] as? String ?? NSLocalizedString("license.status.active", comment: ""),
-            username: info["username"] as? String,
             expiresAt: expiry
         )
     }
@@ -215,10 +200,9 @@ private struct KeyAuthLicenseAPI {
     }
 }
 
-private struct LoginValidationResult {
+private struct LicenseValidationResult {
     let success: Bool
     let message: String
-    let username: String?
     let expiresAt: Date?
 }
 
@@ -242,43 +226,31 @@ private enum KeyAuthError: LocalizedError {
     }
 }
 
-private struct LoginCredentialsKeychain {
+private struct LicenseKeychain {
     private let service = Bundle.main.bundleIdentifier ?? "ExternalBlazedX"
-    private let usernameAccount = "keyauth.username"
-    private let passwordAccount = "keyauth.password"
+    private let account = "keyauth.license"
 
-    func read() -> (username: String, password: String)? {
-        guard let username = read(account: usernameAccount),
-              let password = read(account: passwordAccount) else {
-            return nil
-        }
-        return (username, password)
-    }
-
-    func save(username: String, password: String) throws {
-        try save(username, account: usernameAccount)
-        try save(password, account: passwordAccount)
-    }
-
-    func delete() {
-        delete(account: usernameAccount)
-        delete(account: passwordAccount)
-        delete(account: "keyauth.license")
-    }
-
-    private func read(account: String) -> String? {
-        var query = baseQuery(for: account)
-        query[kSecReturnData as String] = true
-        query[kSecMatchLimit as String] = kSecMatchLimitOne
+    func read() -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
         var result: CFTypeRef?
         guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
               let data = result as? Data else { return nil }
         return String(data: data, encoding: .utf8)
     }
 
-    private func save(_ value: String, account: String) throws {
+    func save(_ value: String) throws {
         let data = Data(value.utf8)
-        let query = baseQuery(for: account)
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
         let update: [String: Any] = [kSecValueData as String: data]
         let status = SecItemUpdate(query as CFDictionary, update as CFDictionary)
         if status == errSecItemNotFound {
@@ -292,16 +264,24 @@ private struct LoginCredentialsKeychain {
         }
     }
 
-    private func delete(account: String) {
-        SecItemDelete(baseQuery(for: account) as CFDictionary)
-    }
-
-    private func baseQuery(for account: String) -> [String: Any] {
-        [
+    func delete() {
+        let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
+            kSecAttrAccount as String: account
         ]
+        SecItemDelete(query as CFDictionary)
+    }
+
+    func deleteLegacyLoginCredentials() {
+        for legacyAccount in ["keyauth.username", "keyauth.password"] {
+            let query: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: service,
+                kSecAttrAccount as String: legacyAccount
+            ]
+            SecItemDelete(query as CFDictionary)
+        }
     }
 
     private enum KeychainError: LocalizedError {
@@ -317,32 +297,31 @@ struct LicenseLoginView: View {
     @EnvironmentObject private var license: LicenseAuthState
     @Environment(\.appLanguage) private var language
     @Environment(\.openURL) private var openURL
-    @State private var isUsernameVisible = false
-    @State private var isPasswordVisible = false
+    @State private var showingPasteMessage = false
     @State private var isLoadingAnimationActive = false
 
     var body: some View {
         ZStack {
-            if license.isValidatingSavedUser {
+            if license.isValidatingSavedLicense {
                 VStack(spacing: 22) {
                     ZStack {
                         Circle()
-                            .fill(AppTheme.accent.opacity(0.2))
-                            .frame(width: 132, height: 132)
-                            .blur(radius: 18)
+                            .fill(AppTheme.accent.opacity(0.22))
+                            .frame(width: 136, height: 136)
+                            .blur(radius: 20)
                         Circle()
                             .trim(from: 0.08, to: 0.82)
                             .stroke(AppTheme.accentSoft, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                            .frame(width: 102, height: 102)
+                            .frame(width: 106, height: 106)
                             .rotationEffect(.degrees(isLoadingAnimationActive ? 360 : 0))
                             .animation(.linear(duration: 1.1).repeatForever(autoreverses: false), value: isLoadingAnimationActive)
-                        AppLogo(size: 66)
-                            .shadow(color: AppTheme.accent.opacity(0.95), radius: 20)
-                            .scaleEffect(isLoadingAnimationActive ? 1.08 : 0.92)
+                        AppLogo(size: 72)
+                            .shadow(color: AppTheme.accent.opacity(0.98), radius: 22)
+                            .scaleEffect(isLoadingAnimationActive ? 1.08 : 0.94)
                             .animation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: isLoadingAnimationActive)
                     }
-                    .frame(width: 140, height: 140)
-                    Text(language.text("license.login.validating_user"))
+                    .frame(width: 144, height: 144)
+                    Text(language.text("license.login.validating_license"))
                         .font(.headline.weight(.semibold))
                         .foregroundStyle(.white)
                 }
@@ -368,56 +347,20 @@ struct LicenseLoginView: View {
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                         HStack(spacing: 10) {
-                            Group {
-                                if isUsernameVisible {
-                                    TextField(language.text("license.login.username"), text: $license.usernameInput)
-                                } else {
-                                    SecureField(language.text("license.login.username"), text: $license.usernameInput)
-                                }
-                            }
-                            .textContentType(.username)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .submitLabel(.next)
-                            Button {
-                                isUsernameVisible.toggle()
-                            } label: {
-                                Image(systemName: isUsernameVisible ? "eye.fill" : "eye.slash.fill")
+                            SecureField(language.text("license.login.placeholder"), text: $license.keyInput)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .submitLabel(.go)
+                                .onSubmit { Task { await license.activate() } }
+                            Button(action: pasteKey) {
+                                Image(systemName: "book.closed.fill")
                                     .font(.system(size: 18, weight: .semibold))
                                     .foregroundStyle(AppTheme.accentSoft)
                                     .frame(width: 44, height: 44)
                                     .background(AppTheme.accent.opacity(0.15), in: RoundedRectangle(cornerRadius: 11))
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel(language.text(isUsernameVisible ? "license.login.hide_username" : "license.login.show_username"))
-                        }
-                        .padding(.horizontal, 12)
-                        .redGlassPanel(radius: 14, glow: false)
-
-                        HStack(spacing: 10) {
-                            Group {
-                                if isPasswordVisible {
-                                    TextField(language.text("license.login.password"), text: $license.passwordInput)
-                                } else {
-                                    SecureField(language.text("license.login.password"), text: $license.passwordInput)
-                                }
-                            }
-                            .textContentType(.password)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .submitLabel(.go)
-                            .onSubmit { Task { await license.login() } }
-                            Button {
-                                isPasswordVisible.toggle()
-                            } label: {
-                                Image(systemName: isPasswordVisible ? "eye.fill" : "eye.slash.fill")
-                                    .font(.system(size: 18, weight: .semibold))
-                                    .foregroundStyle(AppTheme.accentSoft)
-                                    .frame(width: 44, height: 44)
-                                    .background(AppTheme.accent.opacity(0.15), in: RoundedRectangle(cornerRadius: 11))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(language.text(isPasswordVisible ? "license.login.hide_password" : "license.login.show_password"))
+                            .accessibilityLabel(language.text("license.login.paste"))
                         }
                         .padding(.horizontal, 12)
                         .redGlassPanel(radius: 14, glow: false)
@@ -430,7 +373,7 @@ struct LicenseLoginView: View {
                         }
 
                         Button {
-                            Task { await license.login() }
+                            Task { await license.activate() }
                         } label: {
                             Group {
                                 if license.isBusy {
@@ -443,11 +386,7 @@ struct LicenseLoginView: View {
                             .frame(maxWidth: .infinity, minHeight: 50)
                         }
                         .buttonStyle(RedPulseButtonStyle(cornerRadius: 14))
-                        .disabled(
-                            license.isBusy
-                                || license.usernameInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                || license.passwordInput.isEmpty
-                        )
+                        .disabled(license.isBusy || license.keyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
 
                         Button {
                             if var components = URLComponents(string: "https://wa.me/50488660226") {
@@ -478,6 +417,19 @@ struct LicenseLoginView: View {
         }
         .preferredColorScheme(.dark)
         .tint(AppTheme.accent)
-        .task { await license.restoreSavedCredentialsIfNeeded() }
+        .alert(language.text("license.login.paste_title"), isPresented: $showingPasteMessage) {
+            Button(language.text("common.ok"), role: .cancel) { }
+        } message: {
+            Text(language.text("license.login.paste_empty"))
+        }
+        .task { await license.restoreSavedLicenseIfNeeded() }
+    }
+
+    private func pasteKey() {
+        guard let value = UIPasteboard.general.string, !value.isEmpty else {
+            showingPasteMessage = true
+            return
+        }
+        license.keyInput = value.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
