@@ -612,6 +612,8 @@
 "license.error.configure_keyauth" = "Set the KeyAuth application name and Owner ID in KeyAuthLicense.swift.";
 "license.error.invalid_key" = "KeyAuth rejected the license key.";
 "license.error.connection" = "Could not connect to KeyAuth or read its response.";
+"license.error.app_not_found" = "KeyAuth does not recognize this application. Check the exact application name and Owner ID in your dashboard; the license key has not been checked yet.";
+"license.error.invalid_version" = "KeyAuth does not accept version 1.0 for this application. Check the version and update link in your dashboard.";
 "license.error.keychain" = "Could not save the key to iOS Keychain (code %d).";
 "license.sign_out" = "Sign out and remove saved license";
 "settings.license_status" = "License status";

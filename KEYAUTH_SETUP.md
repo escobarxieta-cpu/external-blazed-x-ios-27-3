@@ -10,18 +10,22 @@ Abre `ThreeOneOSFive/helpers/KeyAuthLicense.swift` si necesitas cambiar los valo
 - `ownerID`: el Owner ID de esa aplicación.
 - `applicationVersion`: la versión que espera tu configuración de KeyAuth. Usa una versión permitida/actual según el panel.
 
-La versión quedó como `1.0` porque no se proporcionó otra. Confirma que coincida con la versión/configuración de tu aplicación KeyAuth y ajústala si es necesario. No pongas aquí tu *owner secret*, token vendedor ni una clave privada.
+La versión configurada es `1.0`, según lo confirmado por el propietario. No pongas aquí tu *owner secret*, token vendedor ni una clave privada.
 
 ## Cómo funciona
 
-1. La pantalla de acceso muestra el encabezado y los colores de la app. El botón con icono de libro pega la clave que copiaste.
+1. La pantalla de acceso (en español) aparece antes de la selección de idioma, muestra el encabezado y los colores de la app, y el botón con icono de libro pega la clave que copiaste.
 2. La app inicializa una sesión KeyAuth y después valida la clave de licencia.
 3. Al validar correctamente, guarda la clave en el Llavero de iOS con acceso limitado a este dispositivo.
 4. En aperturas posteriores vuelve a validar con KeyAuth. Si la licencia ya no es válida o no hay conexión, no permite entrar con una autorización guardada sin verificar.
 5. En **Configuración → Estado de licencia** se muestra la expiración y los días restantes cuando KeyAuth devuelve la fecha de vencimiento.
 
-De acuerdo con KeyAuth, el primer uso de una licencia sin usar registra un usuario para esa licencia. Revisa las opciones de licencia y autenticación en tu panel antes de entregar claves. La integración utiliza las rutas HTTPS de la Client API documentadas por KeyAuth.
+De acuerdo con KeyAuth, el primer uso de una licencia sin usar registra un usuario para esa licencia. Revisa las opciones de licencia y autenticación en tu panel antes de entregar claves. La integración usa POST HTTPS a la Client API 1.3.
+
+## Diagnóstico de `KeyAuth_Invalid`
+
+Se probó el endpoint de inicialización con versión `1.0`, Owner ID `OTVqN4DP7i` y el nombre configurado, sin enviar ninguna clave de licencia. KeyAuth devolvió `KeyAuth_Invalid`. El cliente de ejemplo de KeyAuth interpreta esa respuesta como que la aplicación no existe. Esto ocurre antes de comprobar la clave, así que no es un rechazo de la licencia ni una discrepancia de versión. Confirma en el dashboard el nombre exacto de la aplicación y que ese nombre esté asociado a ese Owner ID. La versión no reconocida se reporta aparte como `invalidver`.
 
 ## Compilar
 
-Abre `ThreeOneOSFive.xcodeproj` en Xcode, configura el perfil de firma iOS y compila el target `SupportPatch`. Esta copia fue preparada en un entorno Linux, así que no se pudo ejecutar una compilación de Xcode/iOS aquí. Antes de distribuir, confirma en Xcode que los valores de KeyAuth sean correctos y prueba con una clave de prueba.
+El workflow `.github/workflows/build.yml` compila el target `SupportPatch` para simulador y dispositivo, y crea un IPA sin firma. La compilación no autentica una licencia de KeyAuth; prueba una clave real solo después de confirmar nombre de aplicación y Owner ID en el dashboard. Para distribución, el IPA también necesita firma iOS.

@@ -51,26 +51,22 @@ struct ThreeOneOSFiveApp: App {
             Group {
                 if appState.securityBlocked {
                     SecurityBlockView(reason: appState.securityMessage)
+                } else if !licenseState.isAuthorized {
+                    LicenseLoginView()
+                        .environmentObject(licenseState)
+                        .environment(\.appLanguage, .spanish)
+                        .environment(\.locale, AppLanguage.spanish.locale)
                 } else {
                     ZStack {
-                        Group {
-                            if licenseState.isAuthorized {
-                                ContentView()
-                                    .environmentObject(appState)
-                                    .environmentObject(licenseState)
-                                    .environmentObject(patchDraftCoordinator)
-                                    .environmentObject(fileOperationCoordinator)
-                                    .environment(\.appLanguage, language)
-                                    .environment(\.locale, language.locale)
-                            } else {
-                                LicenseLoginView()
-                                    .environmentObject(licenseState)
-                                    .environment(\.appLanguage, language)
-                                    .environment(\.locale, language.locale)
-                            }
-                        }
-                        .opacity(showOnboarding ? 0 : 1)
-                        .allowsHitTesting(!showOnboarding)
+                        ContentView()
+                            .environmentObject(appState)
+                            .environmentObject(licenseState)
+                            .environmentObject(patchDraftCoordinator)
+                            .environmentObject(fileOperationCoordinator)
+                            .environment(\.appLanguage, language)
+                            .environment(\.locale, language.locale)
+                            .opacity(showOnboarding ? 0 : 1)
+                            .allowsHitTesting(!showOnboarding)
 
                         if showOnboarding {
                             OnboardingView {
@@ -89,7 +85,10 @@ struct ThreeOneOSFiveApp: App {
                     }
                 }
             }
-            .displayIdentityAttribution(isPresented: $showAttribution, enabled: !showOnboarding)
+            .displayIdentityAttribution(
+                isPresented: $showAttribution,
+                enabled: licenseState.isAuthorized && !showOnboarding
+            )
             .preferredColorScheme(.dark)
             .tint(AppTheme.accent)
             .sheet(isPresented: $showAttribution) {
@@ -112,15 +111,20 @@ struct ThreeOneOSFiveApp: App {
             }
             .onAppear {
                 appState.evaluateRuntimeSecurity()
-                if !showOnboarding {
+                if licenseState.isAuthorized && !showOnboarding {
                     appState.detectSupport()
                     checkForUpdate()
                 }
             }
+            .onChange(of: licenseState.isAuthorized) { isAuthorized in
+                guard isAuthorized, !showOnboarding else { return }
+                appState.detectSupport()
+                checkForUpdate()
+            }
             .onChange(of: scenePhase) { phase in
                 guard phase == .active else { return }
                 appState.evaluateRuntimeSecurity()
-                guard !showOnboarding else { return }
+                guard licenseState.isAuthorized, !showOnboarding else { return }
                 appState.detectSupport()
             }
             .task {

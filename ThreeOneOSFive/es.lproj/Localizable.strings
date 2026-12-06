@@ -199,6 +199,8 @@
 "license.error.configure_keyauth" = "Falta configurar el nombre de la aplicación y el Owner ID en KeyAuthLicense.swift.";
 "license.error.invalid_key" = "KeyAuth rechazó la clave de licencia.";
 "license.error.connection" = "No se pudo conectar o leer la respuesta de KeyAuth.";
+"license.error.app_not_found" = "KeyAuth no reconoce la aplicación. Verifica el nombre exacto y el Owner ID en tu panel; la clave todavía no se ha validado.";
+"license.error.invalid_version" = "KeyAuth no acepta la versión 1.0 para esta aplicación. Confirma la versión y el enlace de actualización en el panel.";
 "license.error.keychain" = "No se pudo guardar la clave en el Llavero de iOS (código %d).";
 "license.sign_out" = "Cerrar sesión y quitar licencia guardada";
 "settings.license_status" = "Estado de licencia";

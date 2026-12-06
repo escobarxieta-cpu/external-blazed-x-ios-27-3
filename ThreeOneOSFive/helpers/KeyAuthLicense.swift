@@ -104,7 +104,9 @@ private struct KeyAuthLicenseAPI {
             "ownerid": KeyAuthConfiguration.ownerID
         ])
         guard (sessionID["success"] as? Bool) == true else {
-            throw KeyAuthError.serverMessage(sessionID["message"] as? String ?? "KeyAuth init failed")
+            let message = sessionID["message"] as? String ?? "KeyAuth init failed"
+            if message == "invalidver" { throw KeyAuthError.invalidVersion }
+            throw KeyAuthError.serverMessage(message)
         }
         guard let session = sessionID["sessionid"] as? String, !session.isEmpty else {
             throw KeyAuthError.invalidResponse
@@ -136,16 +138,25 @@ private struct KeyAuthLicenseAPI {
     }
 
     private func request(_ parameters: [String: String]) async throws -> [String: Any] {
-        var components = URLComponents(url: endpoint, resolvingAgainstBaseURL: false)
-        components?.queryItems = parameters.map { URLQueryItem(name: $0.key, value: $0.value) }
-        guard let url = components?.url else { throw KeyAuthError.invalidResponse }
+        var components = URLComponents()
+        components.queryItems = parameters.map { URLQueryItem(name: $0.key, value: $0.value) }
+        guard let formBody = components.percentEncodedQuery?.data(using: .utf8) else {
+            throw KeyAuthError.invalidResponse
+        }
 
-        var request = URLRequest(url: url)
-        request.httpMethod = "GET"
+        var request = URLRequest(url: endpoint)
+        request.httpMethod = "POST"
+        request.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        request.httpBody = formBody
         request.timeoutInterval = 20
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
-              let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+              let text = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) else {
+            throw KeyAuthError.invalidResponse
+        }
+        if text == "KeyAuth_Invalid" { throw KeyAuthError.applicationNotFound }
+        guard let jsonData = text.data(using: .utf8),
+              let object = try JSONSerialization.jsonObject(with: jsonData) as? [String: Any] else {
             throw KeyAuthError.invalidResponse
         }
         return object
@@ -182,12 +193,18 @@ private struct LicenseValidationResult {
 
 private enum KeyAuthError: LocalizedError {
     case invalidResponse
+    case applicationNotFound
+    case invalidVersion
     case serverMessage(String)
 
     var errorDescription: String? {
         switch self {
         case .invalidResponse:
             return NSLocalizedString("license.error.connection", comment: "")
+        case .applicationNotFound:
+            return NSLocalizedString("license.error.app_not_found", comment: "")
+        case .invalidVersion:
+            return NSLocalizedString("license.error.invalid_version", comment: "")
         case .serverMessage(let message):
             return message
         }
