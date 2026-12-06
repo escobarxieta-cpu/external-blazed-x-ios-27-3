@@ -109,10 +109,12 @@ private struct KeyAuthLicenseAPI {
             throw KeyAuthError.invalidResponse
         }
 
+        let hwid = deviceHWID()
         let response = try await request([
             "type": "license",
             "key": licenseKey,
             "sessionid": session,
+            "hwid": hwid,
             "name": KeyAuthConfiguration.applicationName,
             "ownerid": KeyAuthConfiguration.ownerID
         ])
@@ -157,6 +159,19 @@ private struct KeyAuthLicenseAPI {
             throw KeyAuthError.invalidResponse
         }
         return object
+    }
+
+    private func deviceHWID() -> String {
+        if let identifier = UIDevice.current.identifierForVendor?.uuidString, !identifier.isEmpty {
+            return identifier
+        }
+        let storageKey = "KeyAuth.DeviceHWID"
+        if let identifier = UserDefaults.standard.string(forKey: storageKey), !identifier.isEmpty {
+            return identifier
+        }
+        let identifier = UUID().uuidString
+        UserDefaults.standard.set(identifier, forKey: storageKey)
+        return identifier
     }
 
     private static func expirationDate(from info: Any?) -> Date? {

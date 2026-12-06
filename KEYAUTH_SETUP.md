@@ -22,6 +22,8 @@ La versión configurada es `1.0`, según lo confirmado por el propietario. No po
 
 De acuerdo con KeyAuth, el primer uso de una licencia sin usar registra un usuario para esa licencia. Revisa las opciones de licencia y autenticación en tu panel antes de entregar claves. La integración usa POST HTTPS a la Client API 1.3.
 
+Para permitir **Force HWID**, la app envía el identificador `identifierForVendor` de iOS en el campo `hwid` al validar la licencia. Si iOS no lo proporciona, conserva un identificador generado en los ajustes locales de la app. Si también activas **HWID Lock**, KeyAuth puede asociar la licencia a ese dispositivo; para usarla en otro iPhone, puede ser necesario restablecer el HWID del usuario en el panel.
+
 ## Diagnóstico de `KeyAuth_Invalid`
 
 La primera prueba usó el título de marca como si fuera el nombre de aplicación de KeyAuth y devolvió `KeyAuth_Invalid`. El panel muestra que el nombre registrado es `Escobarxieta's Application`, por lo que el cliente ahora usa ese nombre en la inicialización y validación. El error de inicialización ocurre antes de comprobar la clave; si persiste, confirma que el Owner ID configurado pertenece a esa aplicación. La versión no reconocida se reporta aparte como `invalidver`.
