@@ -342,8 +342,13 @@ struct LicenseLoginView: View {
                         .disabled(license.isBusy || license.keyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
 
                         Button {
-                            if let url = URL(string: "https://wa.me/50488660226") {
-                                openURL(url)
+                            if var components = URLComponents(string: "https://wa.me/50488660226") {
+                                components.queryItems = [
+                                    URLQueryItem(name: "text", value: "QUIERO ADQUIRIR EL EXTERNAL PREMIUN CUALES SON LOS PRECIOS")
+                                ]
+                                if let url = components.url {
+                                    openURL(url)
+                                }
                             }
                         } label: {
                             Label(language.text("license.login.whatsapp"), systemImage: "message.fill")
