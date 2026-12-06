@@ -4,7 +4,7 @@ La app valida claves de licencia con la **Client API** de KeyAuth. No requiere u
 
 ## Valores que debes editar
 
-Abre `ThreeOneOSFive/helpers/KeyAuthLicense.swift` si necesitas cambiar los valores en `KeyAuthConfiguration`. El nombre de aplicación y Owner ID ya están cargados con los datos compartidos para este proyecto.
+Abre `ThreeOneOSFive/helpers/KeyAuthLicense.swift` si necesitas cambiar los valores en `KeyAuthConfiguration`. El título de marca que aparece en la interfaz es **𝐄𝐗𝐓𝐄𝐑𝐍𝐀𝐋 𝐁𝐋𝐀𝐙𝐄𝐃 𝐗**, pero el nombre de la aplicación registrado en KeyAuth es **Escobarxieta's Application**; son valores distintos. El Owner ID configurado es el que el propietario compartió previamente.
 
 - `applicationName`: el nombre exacto de la aplicación que registraste en KeyAuth.
 - `ownerID`: el Owner ID de esa aplicación.
@@ -24,7 +24,7 @@ De acuerdo con KeyAuth, el primer uso de una licencia sin usar registra un usuar
 
 ## Diagnóstico de `KeyAuth_Invalid`
 
-Se probó el endpoint de inicialización con versión `1.0`, Owner ID `OTVqN4DP7i` y el nombre configurado, sin enviar ninguna clave de licencia. KeyAuth devolvió `KeyAuth_Invalid`. El cliente de ejemplo de KeyAuth interpreta esa respuesta como que la aplicación no existe. Esto ocurre antes de comprobar la clave, así que no es un rechazo de la licencia ni una discrepancia de versión. Confirma en el dashboard el nombre exacto de la aplicación y que ese nombre esté asociado a ese Owner ID. La versión no reconocida se reporta aparte como `invalidver`.
+La primera prueba usó el título de marca como si fuera el nombre de aplicación de KeyAuth y devolvió `KeyAuth_Invalid`. El panel muestra que el nombre registrado es `Escobarxieta's Application`, por lo que el cliente ahora usa ese nombre en la inicialización y validación. El error de inicialización ocurre antes de comprobar la clave; si persiste, confirma que el Owner ID configurado pertenece a esa aplicación. La versión no reconocida se reporta aparte como `invalidver`.
 
 ## Compilar
 

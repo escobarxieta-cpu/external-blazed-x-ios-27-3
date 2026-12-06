@@ -6,7 +6,7 @@ import UIKit
 // Complete these three public application values from the KeyAuth dashboard.
 // Never put the KeyAuth owner secret or seller API key in the iOS client.
 enum KeyAuthConfiguration {
-    static let applicationName = "𝐄𝐗𝐓𝐄𝐑𝐍𝐀𝐋 𝐁𝐋𝐀𝐙𝐄𝐃 𝐗"
+    static let applicationName = "Escobarxieta's Application"
     static let ownerID = "OTVqN4DP7i"
     static let applicationVersion = "1.0"
 
