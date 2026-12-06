@@ -602,6 +602,7 @@
 "license.login.placeholder" = "License key";
 "license.login.paste" = "Paste license key from clipboard";
 "license.login.activate" = "Validate license";
+"license.login.whatsapp" = "No license? Message me on WhatsApp";
 "license.login.paste_title" = "Clipboard is empty";
 "license.login.paste_empty" = "Copy your license key first, then tap the book button again.";
 "license.status.active" = "License active";

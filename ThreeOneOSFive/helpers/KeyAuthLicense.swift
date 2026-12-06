@@ -282,6 +282,7 @@ private struct LicenseKeychain {
 struct LicenseLoginView: View {
     @EnvironmentObject private var license: LicenseAuthState
     @Environment(\.appLanguage) private var language
+    @Environment(\.openURL) private var openURL
     @State private var showingPasteMessage = false
 
     var body: some View {
@@ -339,6 +340,18 @@ struct LicenseLoginView: View {
                         }
                         .buttonStyle(RedPulseButtonStyle(cornerRadius: 14))
                         .disabled(license.isBusy || license.keyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                        Button {
+                            if let url = URL(string: "https://wa.me/50488660226") {
+                                openURL(url)
+                            }
+                        } label: {
+                            Label(language.text("license.login.whatsapp"), systemImage: "message.fill")
+                                .font(.headline.weight(.bold))
+                                .frame(maxWidth: .infinity, minHeight: 50)
+                                .multilineTextAlignment(.center)
+                        }
+                        .buttonStyle(RedPulseButtonStyle(cornerRadius: 14))
                     }
                     .padding(20)
                     .background(SettingsOptionCardSurface(radius: 20))

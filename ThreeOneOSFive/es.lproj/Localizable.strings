@@ -189,6 +189,7 @@
 "license.login.placeholder" = "Clave de licencia";
 "license.login.paste" = "Pegar clave del portapapeles";
 "license.login.activate" = "Validar licencia";
+"license.login.whatsapp" = "¿No tienes licencia? Escríbeme por WhatsApp";
 "license.login.paste_title" = "Portapapeles vacío";
 "license.login.paste_empty" = "Copia primero tu clave de licencia y vuelve a tocar el botón del libro.";
 "license.status.active" = "Licencia activa";
