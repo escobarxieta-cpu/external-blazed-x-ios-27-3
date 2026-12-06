@@ -596,3 +596,24 @@
 "settings.open_logs" = "Open Logs";
 "logs.entry_count" = "%lld entries";
 "dashboard.app_missing_message" = "Install the app on this device to open its patches.";
+
+"license.login.title" = "Activate license";
+"license.login.description" = "Paste your KeyAuth license key to continue.";
+"license.login.placeholder" = "License key";
+"license.login.paste" = "Paste license key from clipboard";
+"license.login.activate" = "Validate license";
+"license.login.paste_title" = "Clipboard is empty";
+"license.login.paste_empty" = "Copy your license key first, then tap the book button again.";
+"license.status.active" = "License active";
+"license.status.not_active" = "No active license";
+"license.status.no_expiry" = "KeyAuth did not return an expiration date for this license.";
+"license.days_remaining" = "%lld days";
+"license.error.empty_key" = "Paste your license key to continue.";
+"license.error.configure_keyauth" = "Set the KeyAuth application name and Owner ID in KeyAuthLicense.swift.";
+"license.error.invalid_key" = "KeyAuth rejected the license key.";
+"license.error.connection" = "Could not connect to KeyAuth or read its response.";
+"license.error.keychain" = "Could not save the key to iOS Keychain (code %d).";
+"license.sign_out" = "Sign out and remove saved license";
+"settings.license_status" = "License status";
+"settings.license_days_remaining" = "Time remaining";
+"settings.license_expires" = "Expires";

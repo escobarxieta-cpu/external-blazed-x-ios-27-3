@@ -10,7 +10,9 @@ import UniformTypeIdentifiers
 struct SettingsView: View {
     @Environment(\.appLanguage) private var language
     @EnvironmentObject private var appState: AppState
+    @EnvironmentObject private var license: LicenseAuthState
     @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.english.rawValue
+    @State private var isLicenseExpanded = false
     @State private var isPairingReady = false
     @State private var isPairingExpanded = false
     @State private var isLogsPresented = false
@@ -33,6 +35,65 @@ struct SettingsView: View {
                         subtitle: language.text("common.version", appVersion)
                     )
                     .listRowBackground(Color.clear)
+                }
+
+                Section {
+                    DisclosureGroup(isExpanded: $isLicenseExpanded) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack(spacing: 10) {
+                                AppRowIcon(
+                                    systemName: license.isAuthorized ? "checkmark.seal.fill" : "xmark.seal.fill",
+                                    tint: license.isAuthorized ? .green : .orange
+                                )
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(language.text("settings.license_status"))
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                    Text(language.text(license.isAuthorized ? "license.status.active" : "license.status.not_active"))
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(license.isAuthorized ? .green : .orange)
+                                }
+                                Spacer(minLength: 0)
+                            }
+
+                            if license.isAuthorized {
+                                if let days = license.daysRemaining {
+                                    LabeledContent(
+                                        language.text("settings.license_days_remaining"),
+                                        value: language.text("license.days_remaining", days)
+                                    )
+                                    .font(.subheadline)
+                                    if let expiresAt = license.expiresAt {
+                                        LabeledContent(
+                                            language.text("settings.license_expires"),
+                                            value: expiresAt.formatted(date: .abbreviated, time: .omitted)
+                                        )
+                                        .font(.subheadline)
+                                    }
+                                } else {
+                                    Text(language.text("license.status.no_expiry"))
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Button(role: .destructive) {
+                                    license.signOut()
+                                } label: {
+                                    Label(language.text("license.sign_out"), systemImage: "rectangle.portrait.and.arrow.right")
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                .buttonStyle(.plain)
+                            } else {
+                                Text(license.statusMessage)
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .padding(.vertical, 6)
+                    } label: {
+                        Label(language.text("settings.license_status"), systemImage: "key.horizontal.fill")
+                    }
+                    .settingsOptionRow()
                 }
 
                 Section(language.text("settings.language")) {

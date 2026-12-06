@@ -16,6 +16,7 @@ private func retainGrappaTokenSymbol(
 @main
 struct ThreeOneOSFiveApp: App {
     @StateObject private var appState = AppState()
+    @StateObject private var licenseState = LicenseAuthState()
     @StateObject private var patchDraftCoordinator = PatchDraftCoordinator()
     @StateObject private var fileOperationCoordinator = FileOperationCoordinator()
     @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.english.rawValue
@@ -52,14 +53,24 @@ struct ThreeOneOSFiveApp: App {
                     SecurityBlockView(reason: appState.securityMessage)
                 } else {
                     ZStack {
-                        ContentView()
-                            .environmentObject(appState)
-                            .environmentObject(patchDraftCoordinator)
-                            .environmentObject(fileOperationCoordinator)
-                            .environment(\.appLanguage, language)
-                            .environment(\.locale, language.locale)
-                            .opacity(showOnboarding ? 0 : 1)
-                            .allowsHitTesting(!showOnboarding)
+                        Group {
+                            if licenseState.isAuthorized {
+                                ContentView()
+                                    .environmentObject(appState)
+                                    .environmentObject(licenseState)
+                                    .environmentObject(patchDraftCoordinator)
+                                    .environmentObject(fileOperationCoordinator)
+                                    .environment(\.appLanguage, language)
+                                    .environment(\.locale, language.locale)
+                            } else {
+                                LicenseLoginView()
+                                    .environmentObject(licenseState)
+                                    .environment(\.appLanguage, language)
+                                    .environment(\.locale, language.locale)
+                            }
+                        }
+                        .opacity(showOnboarding ? 0 : 1)
+                        .allowsHitTesting(!showOnboarding)
 
                         if showOnboarding {
                             OnboardingView {

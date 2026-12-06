@@ -1,0 +1,340 @@
+import Foundation
+import Security
+import SwiftUI
+import UIKit
+
+// Complete these three public application values from the KeyAuth dashboard.
+// Never put the KeyAuth owner secret or seller API key in the iOS client.
+enum KeyAuthConfiguration {
+    static let applicationName = "𝐄𝐗𝐓𝐄𝐑𝐍𝐀𝐋 𝐁𝐋𝐀𝐙𝐄𝐃 𝐗"
+    static let ownerID = "OTVqN4DP7i"
+    static let applicationVersion = "1.0"
+
+    static var isConfigured: Bool {
+        !applicationName.hasPrefix("REPLACE_")
+            && !ownerID.hasPrefix("REPLACE_")
+            && !applicationName.isEmpty
+            && !ownerID.isEmpty
+    }
+}
+
+@MainActor
+final class LicenseAuthState: ObservableObject {
+    @Published private(set) var isAuthorized = false
+    @Published private(set) var isBusy = false
+    @Published private(set) var statusMessage = ""
+    @Published private(set) var expiresAt: Date?
+    @Published var keyInput = ""
+
+    private let keychain = LicenseKeychain()
+    private let api = KeyAuthLicenseAPI()
+    private var restored = false
+
+    var daysRemaining: Int? {
+        guard let expiresAt else { return nil }
+        return max(0, Int(ceil(expiresAt.timeIntervalSinceNow / 86_400)))
+    }
+
+    func restoreSavedLicenseIfNeeded() async {
+        guard !restored else { return }
+        restored = true
+        guard let savedKey = keychain.read() else {
+            statusMessage = NSLocalizedString("license.status.not_active", comment: "")
+            return
+        }
+        await authenticate(key: savedKey, saveOnSuccess: false)
+    }
+
+    func activate() async {
+        await authenticate(key: keyInput, saveOnSuccess: true)
+    }
+
+    func signOut() {
+        keychain.delete()
+        isAuthorized = false
+        expiresAt = nil
+        keyInput = ""
+        statusMessage = NSLocalizedString("license.status.not_active", comment: "")
+    }
+
+    private func authenticate(key rawKey: String, saveOnSuccess: Bool) async {
+        let key = rawKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else {
+            statusMessage = NSLocalizedString("license.error.empty_key", comment: "")
+            return
+        }
+        guard KeyAuthConfiguration.isConfigured else {
+            statusMessage = NSLocalizedString("license.error.configure_keyauth", comment: "")
+            return
+        }
+
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            let result = try await api.validate(licenseKey: key)
+            guard result.success else {
+                isAuthorized = false
+                expiresAt = nil
+                statusMessage = result.message
+                return
+            }
+            isAuthorized = true
+            expiresAt = result.expiresAt
+            statusMessage = NSLocalizedString("license.status.active", comment: "")
+            if saveOnSuccess {
+                try keychain.save(key)
+                keyInput = ""
+            }
+        } catch {
+            isAuthorized = false
+            expiresAt = nil
+            statusMessage = error.localizedDescription
+        }
+    }
+}
+
+private struct KeyAuthLicenseAPI {
+    private let endpoint = URL(string: "https://keyauth.win/api/1.3/")!
+
+    func validate(licenseKey: String) async throws -> LicenseValidationResult {
+        let sessionID = try await request([
+            "type": "init",
+            "ver": KeyAuthConfiguration.applicationVersion,
+            "name": KeyAuthConfiguration.applicationName,
+            "ownerid": KeyAuthConfiguration.ownerID
+        ])
+        guard (sessionID["success"] as? Bool) == true else {
+            throw KeyAuthError.serverMessage(sessionID["message"] as? String ?? "KeyAuth init failed")
+        }
+        guard let session = sessionID["sessionid"] as? String, !session.isEmpty else {
+            throw KeyAuthError.invalidResponse
+        }
+
+        let response = try await request([
+            "type": "license",
+            "key": licenseKey,
+            "sessionid": session,
+            "name": KeyAuthConfiguration.applicationName,
+            "ownerid": KeyAuthConfiguration.ownerID
+        ])
+        guard let success = response["success"] as? Bool else {
+            throw KeyAuthError.invalidResponse
+        }
+        guard success else {
+            return LicenseValidationResult(
+                success: false,
+                message: response["message"] as? String ?? NSLocalizedString("license.error.invalid_key", comment: ""),
+                expiresAt: nil
+            )
+        }
+        let expiry = Self.expirationDate(from: response["info"])
+        return LicenseValidationResult(
+            success: true,
+            message: response["message"] as? String ?? NSLocalizedString("license.status.active", comment: ""),
+            expiresAt: expiry
+        )
+    }
+
+    private func request(_ parameters: [String: String]) async throws -> [String: Any] {
+        var components = URLComponents(url: endpoint, resolvingAgainstBaseURL: false)
+        components?.queryItems = parameters.map { URLQueryItem(name: $0.key, value: $0.value) }
+        guard let url = components?.url else { throw KeyAuthError.invalidResponse }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        request.timeoutInterval = 20
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+              let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw KeyAuthError.invalidResponse
+        }
+        return object
+    }
+
+    private static func expirationDate(from info: Any?) -> Date? {
+        guard let info = info as? [String: Any] else { return nil }
+        let subscriptions = info["subscriptions"] as? [[String: Any]] ?? []
+        let rawValue = subscriptions.compactMap { $0["expiry"] }.first
+            ?? info["expiry"]
+        if let number = rawValue as? NSNumber {
+            return Date(timeIntervalSince1970: number.doubleValue)
+        }
+        if let string = rawValue as? String, let timestamp = Double(string) {
+            return Date(timeIntervalSince1970: timestamp)
+        }
+        let remaining = subscriptions.compactMap { $0["timeleft"] }.first
+            ?? info["timeleft"]
+        if let number = remaining as? NSNumber, number.doubleValue > 0 {
+            return Date().addingTimeInterval(number.doubleValue)
+        }
+        if let string = remaining as? String, let seconds = Double(string), seconds > 0 {
+            return Date().addingTimeInterval(seconds)
+        }
+        return nil
+    }
+}
+
+private struct LicenseValidationResult {
+    let success: Bool
+    let message: String
+    let expiresAt: Date?
+}
+
+private enum KeyAuthError: LocalizedError {
+    case invalidResponse
+    case serverMessage(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidResponse:
+            return NSLocalizedString("license.error.connection", comment: "")
+        case .serverMessage(let message):
+            return message
+        }
+    }
+}
+
+private struct LicenseKeychain {
+    private let service = Bundle.main.bundleIdentifier ?? "ExternalBlazedX"
+    private let account = "keyauth.license"
+
+    func read() -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    func save(_ value: String) throws {
+        let data = Data(value.utf8)
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        let update: [String: Any] = [kSecValueData as String: data]
+        let status = SecItemUpdate(query as CFDictionary, update as CFDictionary)
+        if status == errSecItemNotFound {
+            var insert = query
+            insert[kSecValueData as String] = data
+            insert[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            let addStatus = SecItemAdd(insert as CFDictionary, nil)
+            guard addStatus == errSecSuccess else { throw KeychainError.unavailable(addStatus) }
+        } else if status != errSecSuccess {
+            throw KeychainError.unavailable(status)
+        }
+    }
+
+    func delete() {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        SecItemDelete(query as CFDictionary)
+    }
+
+    private enum KeychainError: LocalizedError {
+        case unavailable(OSStatus)
+        var errorDescription: String? {
+            guard case .unavailable(let status) = self else { return nil }
+            return String(format: NSLocalizedString("license.error.keychain", comment: ""), status)
+        }
+    }
+}
+
+struct LicenseLoginView: View {
+    @EnvironmentObject private var license: LicenseAuthState
+    @Environment(\.appLanguage) private var language
+    @State private var showingPasteMessage = false
+
+    var body: some View {
+        ZStack {
+            NeonBackdrop().ignoresSafeArea()
+            FallingRedParticlesBackdrop().ignoresSafeArea()
+            ScrollView {
+                VStack(spacing: 24) {
+                    BrandHeaderView(logoSize: 82, title: "𝐄𝐗𝐓𝐄𝐑𝐍𝐀𝐋 𝐁𝐋𝐀𝐙𝐄𝐃 𝐗")
+                    VStack(alignment: .leading, spacing: 18) {
+                        Label(language.text("license.login.title"), systemImage: "lock.shield.fill")
+                            .font(.title3.weight(.bold))
+                            .foregroundStyle(.white)
+                        Text(language.text("license.login.description"))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        HStack(spacing: 10) {
+                            SecureField(language.text("license.login.placeholder"), text: $license.keyInput)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .submitLabel(.go)
+                                .onSubmit { Task { await license.activate() } }
+                            Button(action: pasteKey) {
+                                Image(systemName: "book.closed.fill")
+                                    .font(.system(size: 18, weight: .semibold))
+                                    .foregroundStyle(AppTheme.accentSoft)
+                                    .frame(width: 44, height: 44)
+                                    .background(AppTheme.accent.opacity(0.15), in: RoundedRectangle(cornerRadius: 11))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(language.text("license.login.paste"))
+                        }
+                        .padding(.horizontal, 12)
+                        .redGlassPanel(radius: 14, glow: false)
+
+                        if !license.statusMessage.isEmpty {
+                            Text(license.statusMessage)
+                                .font(.footnote)
+                                .foregroundStyle(license.isAuthorized ? .green : .orange)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+
+                        Button {
+                            Task { await license.activate() }
+                        } label: {
+                            Group {
+                                if license.isBusy {
+                                    ProgressView().tint(.white)
+                                } else {
+                                    Label(language.text("license.login.activate"), systemImage: "checkmark.shield.fill")
+                                        .font(.headline.weight(.bold))
+                                }
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 50)
+                        }
+                        .buttonStyle(RedPulseButtonStyle(cornerRadius: 14))
+                        .disabled(license.isBusy || license.keyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                    .padding(20)
+                    .background(SettingsOptionCardSurface(radius: 20))
+                }
+                .padding(.horizontal, AppTheme.pageInset)
+                .frame(maxWidth: 520)
+                .frame(maxWidth: .infinity, minHeight: UIScreen.main.bounds.height * 0.82, alignment: .center)
+                .padding(.vertical, 22)
+            }
+        }
+        .preferredColorScheme(.dark)
+        .tint(AppTheme.accent)
+        .alert(language.text("license.login.paste_title"), isPresented: $showingPasteMessage) {
+            Button(language.text("common.ok"), role: .cancel) { }
+        } message: {
+            Text(language.text("license.login.paste_empty"))
+        }
+        .task { await license.restoreSavedLicenseIfNeeded() }
+    }
+
+    private func pasteKey() {
+        guard let value = UIPasteboard.general.string, !value.isEmpty else {
+            showingPasteMessage = true
+            return
+        }
+        license.keyInput = value.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
