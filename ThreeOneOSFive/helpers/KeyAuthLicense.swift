@@ -25,6 +25,7 @@ final class LicenseAuthState: ObservableObject {
     @Published private(set) var isValidatingSavedLicense = true
     @Published private(set) var statusMessage = ""
     @Published private(set) var expiresAt: Date?
+    @Published private(set) var licenseTierKey: String? = UserDefaults.standard.string(forKey: "KeyAuth.RecognizedLicenseTier")
     @Published var keyInput = ""
 
     private let keychain = LicenseKeychain()
@@ -51,8 +52,10 @@ final class LicenseAuthState: ObservableObject {
 
     func signOut() {
         keychain.delete()
+        UserDefaults.standard.removeObject(forKey: "KeyAuth.RecognizedLicenseTier")
         isAuthorized = false
         expiresAt = nil
+        licenseTierKey = nil
         keyInput = ""
         statusMessage = NSLocalizedString("license.status.not_active", comment: "")
     }
@@ -75,11 +78,14 @@ final class LicenseAuthState: ObservableObject {
             guard result.success else {
                 isAuthorized = false
                 expiresAt = nil
+                UserDefaults.standard.removeObject(forKey: "KeyAuth.RecognizedLicenseTier")
+                licenseTierKey = nil
                 statusMessage = result.message
                 return
             }
             isAuthorized = true
             expiresAt = result.expiresAt
+            updateLicenseTier(from: result.expiresAt, isRestoringSavedLicense: !saveOnSuccess)
             statusMessage = NSLocalizedString("license.status.active", comment: "")
             if saveOnSuccess {
                 try keychain.save(key)
@@ -89,6 +95,26 @@ final class LicenseAuthState: ObservableObject {
             isAuthorized = false
             expiresAt = nil
             statusMessage = error.localizedDescription
+        }
+    }
+
+    private func updateLicenseTier(from expirationDate: Date?, isRestoringSavedLicense: Bool) {
+        let days = expirationDate.map { max(0, Int(ceil($0.timeIntervalSinceNow / 86_400))) }
+        let detectedTier: String?
+        switch days {
+        case .some(999): detectedTier = "license.status.owner"
+        case .some(60): detectedTier = "license.status.vip"
+        default: detectedTier = nil
+        }
+
+        if let detectedTier {
+            UserDefaults.standard.set(detectedTier, forKey: "KeyAuth.RecognizedLicenseTier")
+            licenseTierKey = detectedTier
+        } else if isRestoringSavedLicense {
+            licenseTierKey = UserDefaults.standard.string(forKey: "KeyAuth.RecognizedLicenseTier")
+        } else {
+            UserDefaults.standard.removeObject(forKey: "KeyAuth.RecognizedLicenseTier")
+            licenseTierKey = nil
         }
     }
 }

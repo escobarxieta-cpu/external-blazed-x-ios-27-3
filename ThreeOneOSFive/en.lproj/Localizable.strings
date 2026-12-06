@@ -608,6 +608,8 @@
 "license.login.paste_empty" = "Copy your license key first, then tap the book button again.";
 "license.status.active" = "License active";
 "license.status.not_active" = "No active license";
+"license.status.owner" = "OWNER License";
+"license.status.vip" = "VIP Customer";
 "license.status.no_expiry" = "KeyAuth did not return an expiration date for this license.";
 "license.days_remaining" = "%lld days";
 "license.error.empty_key" = "Paste your license key to continue.";
@@ -619,5 +621,8 @@
 "license.error.keychain" = "Could not save the key to iOS Keychain (code %d).";
 "license.sign_out" = "Sign out and remove saved license";
 "settings.license_status" = "License status";
+"settings.license_type" = "License type";
+"settings.show_license_type" = "Show license type";
+"settings.hide_license_type" = "Hide license type";
 "settings.license_days_remaining" = "Time remaining";
 "settings.license_expires" = "Expires";

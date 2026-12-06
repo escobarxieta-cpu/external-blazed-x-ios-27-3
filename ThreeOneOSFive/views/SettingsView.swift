@@ -13,6 +13,7 @@ struct SettingsView: View {
     @EnvironmentObject private var license: LicenseAuthState
     @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.english.rawValue
     @State private var isLicenseExpanded = false
+    @State private var isLicenseTierVisible = true
     @State private var isPairingReady = false
     @State private var isPairingExpanded = false
     @State private var isLogsPresented = false
@@ -43,7 +44,7 @@ struct SettingsView: View {
                             HStack(spacing: 10) {
                                 AppRowIcon(
                                     systemName: license.isAuthorized ? "checkmark.seal.fill" : "xmark.seal.fill",
-                                    tint: license.isAuthorized ? .green : .orange
+                                    tint: license.isAuthorized ? .red : .orange
                                 )
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(language.text("settings.license_status"))
@@ -51,12 +52,33 @@ struct SettingsView: View {
                                         .foregroundStyle(.secondary)
                                     Text(language.text(license.isAuthorized ? "license.status.active" : "license.status.not_active"))
                                         .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(license.isAuthorized ? .green : .orange)
+                                        .foregroundStyle(license.isAuthorized ? Color.white : Color.orange)
                                 }
                                 Spacer(minLength: 0)
                             }
 
                             if license.isAuthorized {
+                                if let tierKey = license.licenseTierKey {
+                                    HStack(spacing: 8) {
+                                        Text(language.text("settings.license_type"))
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                        Text(isLicenseTierVisible ? language.text(tierKey) : "••••••••")
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(AppTheme.accentSoft)
+                                        Spacer(minLength: 0)
+                                        Button {
+                                            isLicenseTierVisible.toggle()
+                                        } label: {
+                                            Image(systemName: isLicenseTierVisible ? "eye.fill" : "eye.slash.fill")
+                                                .foregroundStyle(AppTheme.accentSoft)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .accessibilityLabel(
+                                            language.text(isLicenseTierVisible ? "settings.hide_license_type" : "settings.show_license_type")
+                                        )
+                                    }
+                                }
                                 if let days = license.daysRemaining {
                                     LabeledContent(
                                         language.text("settings.license_days_remaining"),
