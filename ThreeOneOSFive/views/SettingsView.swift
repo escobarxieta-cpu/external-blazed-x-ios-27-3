@@ -13,6 +13,7 @@ struct SettingsView: View {
     @EnvironmentObject private var license: LicenseAuthState
     @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.english.rawValue
     @State private var isLicenseExpanded = false
+    @State private var isUsernameVisibleInStatus = true
     @State private var isPairingReady = false
     @State private var isPairingExpanded = false
     @State private var isLogsPresented = false
@@ -51,12 +52,38 @@ struct SettingsView: View {
                                         .foregroundStyle(.secondary)
                                     Text(language.text(license.isAuthorized ? "license.status.active" : "license.status.not_active"))
                                         .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(license.isAuthorized ? .green : .orange)
+                                        .foregroundStyle(license.isAuthorized ? Color.white : Color.orange)
                                 }
                                 Spacer(minLength: 0)
                             }
 
                             if license.isAuthorized {
+                                if let username = license.activeUsername {
+                                    HStack(spacing: 8) {
+                                        Text(language.text("settings.account_username"))
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                        Text(
+                                            isUsernameVisibleInStatus
+                                                ? username
+                                                : String(repeating: "•", count: min(max(username.count, 4), 12))
+                                        )
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(.white)
+                                        .lineLimit(1)
+                                        Spacer(minLength: 0)
+                                        Button {
+                                            isUsernameVisibleInStatus.toggle()
+                                        } label: {
+                                            Image(systemName: isUsernameVisibleInStatus ? "eye.fill" : "eye.slash.fill")
+                                                .foregroundStyle(AppTheme.accentSoft)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .accessibilityLabel(
+                                            language.text(isUsernameVisibleInStatus ? "settings.hide_username" : "settings.show_username")
+                                        )
+                                    }
+                                }
                                 if let days = license.daysRemaining {
                                     LabeledContent(
                                         language.text("settings.license_days_remaining"),
