@@ -195,8 +195,8 @@
 "license.login.paste_empty" = "Copia primero tu clave de licencia y vuelve a tocar el botón del libro.";
 "license.status.active" = "Licencia activa";
 "license.status.not_active" = "Sin licencia activa";
-"license.status.owner" = "Licencia OWNER";
-"license.status.vip" = "Cliente VIP";
+"license.status.owner" = "Licencia Owner";
+"license.status.vip" = "Cliente Vip";
 "license.status.no_expiry" = "KeyAuth no devolvió una fecha de vencimiento para esta licencia.";
 "license.days_remaining" = "%lld días";
 "license.error.empty_key" = "Pega tu clave de licencia para continuar.";
