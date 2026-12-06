@@ -38,10 +38,7 @@ final class LicenseAuthState: ObservableObject {
     func restoreSavedLicenseIfNeeded() async {
         guard !restored else { return }
         restored = true
-        guard let savedKey = keychain.read() else {
-            statusMessage = NSLocalizedString("license.status.not_active", comment: "")
-            return
-        }
+        guard let savedKey = keychain.read() else { return }
         await authenticate(key: savedKey, saveOnSuccess: false)
     }
 
