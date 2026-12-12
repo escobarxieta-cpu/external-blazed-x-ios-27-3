@@ -17,8 +17,7 @@ struct OnboardingView: View {
 
     var body: some View {
         ZStack {
-            NeonBackdrop()
-            FallingRedParticlesBackdrop()
+            AuraBackground()
 
             VStack(spacing: 0) {
                 header
@@ -79,67 +78,114 @@ struct OnboardingView: View {
     }
 
     private var languagePage: some View {
-        VStack(spacing: 20) {
-            Spacer(minLength: 12)
-            AppLogo(size: 72)
-            VStack(spacing: 8) {
+        VStack(spacing: 18) {
+            Spacer(minLength: 10)
+            ZStack {
+                Circle()
+                    .strokeBorder(AppTheme.accent.opacity(0.22), lineWidth: 1)
+                    .frame(width: 94, height: 94)
+                AppLogo(size: 72)
+                    .shadow(color: AppTheme.accent.opacity(0.65), radius: 18)
+            }
+            VStack(spacing: 10) {
                 Text(language.text("onboarding.language_title"))
-                    .font(.title2.weight(.bold))
+                    .font(.system(size: 21, weight: .heavy, design: .rounded))
                     .multilineTextAlignment(.center)
+                HStack(spacing: 6) {
+                    RoundedRectangle(cornerRadius: 1)
+                        .fill(AppTheme.accent)
+                        .frame(width: 3, height: 10)
+                    Text("SELECT LANGUAGE // LOCALE")
+                        .font(AppTheme.monoFontSmall)
+                        .tracking(1.7)
+                        .foregroundStyle(AppTheme.accentSoft)
+                }
                 Text(language.text("onboarding.language_subtitle"))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 24)
             }
-            VStack(spacing: 10) {
-                ForEach(AppLanguage.allCases) { option in
-                    Button {
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.82)) {
-                            languageCode = option.rawValue
-                        }
-                    } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(option.displayName)
-                                    .font(.body.weight(.semibold))
-                                    .foregroundStyle(.primary)
-                                Text(languageCodeLabel(for: option))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            if languageCode == option.rawValue {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .foregroundStyle(AppTheme.accent)
-                                    .font(.title3)
-                                    .transition(.scale.combined(with: .opacity))
-                            } else {
-                                Image(systemName: "circle")
-                                    .foregroundStyle(.secondary.opacity(0.5))
-                            }
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 14)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(.ultraThinMaterial)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .fill(AppTheme.glass)
-                                        .overlay {
-                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                .stroke(languageCode == option.rawValue ? AppTheme.accent : AppTheme.edge.opacity(0.45), lineWidth: 1)
-                                        }
-                                )
-                        )
-                    }
-                    .buttonStyle(RedPulseButtonStyle(cornerRadius: 10))
+            VStack(spacing: 9) {
+                ForEach(Array(AppLanguage.allCases.enumerated()), id: \.element.id) { index, option in
+                    languageCard(option: option, index: index)
                 }
             }
             .padding(.horizontal, 20)
-            Spacer(minLength: 12)
+            Spacer(minLength: 10)
         }
+    }
+
+    private func languageCard(option: AppLanguage, index: Int) -> some View {
+        let isSelected = languageCode == option.rawValue
+        return Button {
+            withAnimation(.spring(response: 0.30, dampingFraction: 0.82)) {
+                languageCode = option.rawValue
+            }
+        } label: {
+            HStack(spacing: 12) {
+                Text(String(format: "%02d", index + 1))
+                    .font(AppTheme.monoFontSmall)
+                    .tracking(1)
+                    .foregroundStyle(isSelected ? AppTheme.auraCyan : .white.opacity(0.28))
+                    .frame(width: 22, alignment: .leading)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(option.displayName)
+                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                    Text(languageCodeLabel(for: option))
+                        .font(AppTheme.monoFontSmall)
+                        .tracking(1.2)
+                        .foregroundStyle(isSelected ? AppTheme.accentSoft : .white.opacity(0.35))
+                }
+
+                Spacer(minLength: 0)
+
+                ZStack {
+                    Circle()
+                        .strokeBorder(isSelected ? AppTheme.accent : Color.white.opacity(0.20), lineWidth: 1)
+                        .frame(width: 20, height: 20)
+                    if isSelected {
+                        Circle()
+                            .fill(AppTheme.accent)
+                            .frame(width: 10, height: 10)
+                            .transition(.scale.combined(with: .opacity))
+                    }
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .background {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color.black.opacity(0.86))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: [AppTheme.accent.opacity(isSelected ? 0.30 : 0.08), Color.clear],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                    }
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(
+                        isSelected ? AppTheme.accent.opacity(0.85) : AppTheme.accent.opacity(0.22),
+                        lineWidth: isSelected ? 1.2 : 0.8
+                    )
+            }
+            .overlay(alignment: .leading) {
+                Capsule()
+                    .fill(isSelected ? AppTheme.accent : Color.clear)
+                    .frame(width: 3)
+                    .padding(.vertical, 9)
+            }
+            .shadow(color: AppTheme.accent.opacity(isSelected ? 0.45 : 0.05), radius: isSelected ? 12 : 3)
+        }
+        .buttonStyle(RedPulseButtonStyle(cornerRadius: 12))
     }
 
     private var welcomePage: some View {
@@ -385,7 +431,7 @@ enum OnboardingStore {
         // Migration: old installs only have completedVersion
         if let completed = completedVersion, !completed.isEmpty {
             if completed == currentVersion {
-                // Same version, migrate silently — next overwrite will be detected via fingerprint
+                // Same version, migrate silently - next overwrite will be detected via fingerprint
                 UserDefaults.standard.set(fp, forKey: completedFingerprintKey)
                 return false
             }

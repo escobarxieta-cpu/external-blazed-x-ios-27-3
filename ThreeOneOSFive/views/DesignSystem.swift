@@ -1,14 +1,17 @@
 import SwiftUI
+import UIKit
 
-/// Shared red-on-black neon palette used across the app.
+/// Shared blue-on-black "aura" palette used across the app.
 enum AppTheme {
-    static let accent = Color(red: 1.00, green: 0.13, blue: 0.22)
-    static let accentSoft = Color(red: 1.00, green: 0.28, blue: 0.34)
-    static let pageBackground = Color(red: 0.025, green: 0.025, blue: 0.035)
-    static let consoleBackground = Color(red: 0.065, green: 0.055, blue: 0.070)
-    static let glass = Color(red: 0.12, green: 0.075, blue: 0.09).opacity(0.78)
-    static let edge = accent.opacity(0.42)
-    static let glow = accent.opacity(0.30)
+    static let accent = Color(red: 0.16, green: 0.66, blue: 1.00)
+    static let accentSoft = Color(red: 0.45, green: 0.85, blue: 1.00)
+    static let accentDeep = Color(red: 0.04, green: 0.26, blue: 0.56)
+    static let auraCyan = Color(red: 0.18, green: 0.95, blue: 0.96)
+    static let pageBackground = Color(red: 0.010, green: 0.020, blue: 0.040)
+    static let consoleBackground = Color(red: 0.030, green: 0.058, blue: 0.098)
+    static let glass = Color(red: 0.050, green: 0.110, blue: 0.190).opacity(0.72)
+    static let edge = accent.opacity(0.45)
+    static let glow = accent.opacity(0.32)
     static let pageInset: CGFloat = 16
     static let rowIconSize: CGFloat = 17
     static let rowIconFrame: CGFloat = 28
@@ -18,25 +21,44 @@ enum AppTheme {
     static let appIconSize: CGFloat = 32
     static let emptyIconSize: CGFloat = 30
     static let selectionIconSize: CGFloat = 18
+    static let monoFont = Font.system(size: 11, weight: .semibold, design: .monospaced)
+    static let monoFontSmall = Font.system(size: 9, weight: .bold, design: .monospaced)
 }
 
+// MARK: - Backdrops
+
 struct NeonBackdrop: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         GeometryReader { proxy in
-            ZStack {
-                AppTheme.pageBackground
-                RadialGradient(
-                    colors: [AppTheme.accent.opacity(0.19), .clear],
-                    center: UnitPoint(x: 0.92, y: 0.08),
-                    startRadius: 2,
-                    endRadius: max(proxy.size.width, proxy.size.height) * 0.78
-                )
-                RadialGradient(
-                    colors: [Color(red: 0.34, green: 0.015, blue: 0.07).opacity(0.45), .clear],
-                    center: UnitPoint(x: 0.05, y: 0.80),
-                    startRadius: 1,
-                    endRadius: max(proxy.size.width, proxy.size.height) * 0.62
-                )
+            let longest = max(proxy.size.width, proxy.size.height)
+            TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: reduceMotion)) { timeline in
+                let time = timeline.date.timeIntervalSinceReferenceDate
+                ZStack {
+                    AppTheme.pageBackground
+                    RadialGradient(
+                        colors: [AppTheme.accent.opacity(0.30), .clear],
+                        center: UnitPoint(
+                            x: 0.50 + 0.20 * CGFloat(sin(time * 0.22)),
+                            y: 0.10 + 0.06 * CGFloat(cos(time * 0.17))
+                        ),
+                        startRadius: 2,
+                        endRadius: longest * 0.82
+                    )
+                    RadialGradient(
+                        colors: [AppTheme.auraCyan.opacity(0.15), .clear],
+                        center: UnitPoint(x: 0.45 + 0.30 * CGFloat(cos(time * 0.16)), y: 0.88),
+                        startRadius: 1,
+                        endRadius: longest * 0.66
+                    )
+                    RadialGradient(
+                        colors: [AppTheme.accentDeep.opacity(0.55), .clear],
+                        center: UnitPoint(x: 0.08, y: 0.42),
+                        startRadius: 1,
+                        endRadius: longest * 0.55
+                    )
+                }
             }
             .ignoresSafeArea()
         }
@@ -44,43 +66,224 @@ struct NeonBackdrop: View {
     }
 }
 
-struct FallingRedParticlesBackdrop: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
+struct AuraGridOverlay: View {
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: reduceMotion)) { timeline in
-            Canvas { context, size in
-                let time = timeline.date.timeIntervalSinceReferenceDate
-                let cycle = Double(size.height + 24)
-
-                for particle in 0..<34 {
-                    let xFraction = Double((particle * 47 + 13) % 101) / 101
-                    let x = size.width * CGFloat(xFraction)
-                    let speed = 16 + Double(particle % 7) * 6
-                    let phase = Double((particle * 71) % 127) / 127 * cycle
-                    let y = CGFloat((time * speed + phase).truncatingRemainder(dividingBy: cycle)) - 12
-                    let diameter: CGFloat = particle.isMultiple(of: 5) ? 3.4 : 2.1
-                    let dot = CGRect(x: x, y: y, width: diameter, height: diameter)
-                    context.fill(
-                        Path(ellipseIn: dot),
-                        with: .color(AppTheme.accent.opacity(particle.isMultiple(of: 3) ? 0.58 : 0.34))
-                    )
-
-                    if particle.isMultiple(of: 6) {
-                        var trail = Path()
-                        trail.move(to: CGPoint(x: x + diameter / 2, y: y + diameter))
-                        trail.addLine(to: CGPoint(x: x + diameter / 2, y: y + diameter + 8))
-                        context.stroke(trail, with: .color(AppTheme.accent.opacity(0.19)), lineWidth: 0.8)
-                    }
-                }
+        Canvas { context, size in
+            let step: CGFloat = 26
+            var path = Path()
+            var x: CGFloat = 0
+            while x <= size.width {
+                path.move(to: CGPoint(x: x, y: 0))
+                path.addLine(to: CGPoint(x: x, y: size.height))
+                x += step
             }
+            var y: CGFloat = 0
+            while y <= size.height {
+                path.move(to: CGPoint(x: 0, y: y))
+                path.addLine(to: CGPoint(x: size.width, y: y))
+                y += step
+            }
+            context.stroke(path, with: .color(AppTheme.accent.opacity(0.05)), lineWidth: 0.5)
         }
-        .shadow(color: AppTheme.accent.opacity(0.30), radius: 5)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .ignoresSafeArea()
     }
 }
+
+struct FallingRedParticlesBackdrop: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: reduceMotion)) { timeline in
+            Canvas { context, size in
+                let time = timeline.date.timeIntervalSinceReferenceDate
+                let cycle = Double(size.height + 48)
+
+                for particle in 0..<30 {
+                    let xFraction = Double((particle * 53 + 17) % 103) / 103
+                    let x = size.width * CGFloat(xFraction)
+                    let speed = 24 + Double(particle % 6) * 12
+                    let phase = Double((particle * 79) % 131) / 131 * cycle
+                    let y = CGFloat((time * speed + phase).truncatingRemainder(dividingBy: cycle)) - 24
+                    let length: CGFloat = particle.isMultiple(of: 4) ? 18 : 10
+                    let streak = CGRect(x: x, y: y, width: 1.4, height: length)
+                    context.fill(
+                        Path(roundedRect: streak, cornerRadius: 0.7),
+                        with: .color(AppTheme.accent.opacity(particle.isMultiple(of: 3) ? 0.42 : 0.20))
+                    )
+
+                    if particle.isMultiple(of: 5) {
+                        var glow = Path()
+                        glow.move(to: CGPoint(x: x + 0.7, y: y))
+                        glow.addLine(to: CGPoint(x: x + 0.7, y: y + length + 12))
+                        context.stroke(glow, with: .color(AppTheme.accentSoft.opacity(0.26)), lineWidth: 0.6)
+                    }
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .ignoresSafeArea()
+    }
+}
+
+/// Black background with moving blue auras, a technical grid and code rain.
+struct AuraBackground: View {
+    var body: some View {
+        ZStack {
+            NeonBackdrop()
+            AuraGridOverlay()
+            FallingRedParticlesBackdrop()
+        }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+    }
+}
+
+struct AuraCornerBrackets: View {
+    var length: CGFloat = 12
+    var lineWidth: CGFloat = 1
+    var tint: Color = AppTheme.accent.opacity(0.85)
+
+    var body: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            let height = proxy.size.height
+            Path { path in
+                path.move(to: CGPoint(x: 0, y: length))
+                path.addLine(to: CGPoint(x: 0, y: 0))
+                path.addLine(to: CGPoint(x: length, y: 0))
+
+                path.move(to: CGPoint(x: width - length, y: 0))
+                path.addLine(to: CGPoint(x: width, y: 0))
+                path.addLine(to: CGPoint(x: width, y: length))
+
+                path.move(to: CGPoint(x: width, y: height - length))
+                path.addLine(to: CGPoint(x: width, y: height))
+                path.addLine(to: CGPoint(x: width - length, y: height))
+
+                path.move(to: CGPoint(x: length, y: height))
+                path.addLine(to: CGPoint(x: 0, y: height))
+                path.addLine(to: CGPoint(x: 0, y: height - length))
+            }
+            .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Toast
+
+struct AuraToastMessage: Identifiable, Equatable {
+    let id = UUID()
+    let title: String
+    let detail: String
+    let isOn: Bool
+}
+
+@MainActor
+final class AuraToastCenter: ObservableObject {
+    static let shared = AuraToastCenter()
+
+    @Published private(set) var message: AuraToastMessage?
+    private var dismissTask: Task<Void, Never>?
+
+    func show(title: String, detail: String, isOn: Bool) {
+        dismissTask?.cancel()
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
+            message = AuraToastMessage(title: title, detail: detail, isOn: isOn)
+        }
+        let currentID = message?.id
+        dismissTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 2_200_000_000)
+            guard let self, self.message?.id == currentID else { return }
+            withAnimation(.easeOut(duration: 0.28)) {
+                self.message = nil
+            }
+        }
+    }
+
+    func dismiss() {
+        dismissTask?.cancel()
+        withAnimation(.easeOut(duration: 0.2)) {
+            message = nil
+        }
+    }
+}
+
+struct AuraToastOverlay: View {
+    @ObservedObject private var center = AuraToastCenter.shared
+
+    var body: some View {
+        VStack {
+            if let message = center.message {
+                HStack(spacing: 11) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill((message.isOn ? AppTheme.accent : AppTheme.accentSoft).opacity(0.18))
+                        Image(systemName: message.isOn ? "bolt.fill" : "arrow.uturn.backward.circle.fill")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(message.isOn ? AppTheme.accent : AppTheme.accentSoft)
+                    }
+                    .frame(width: 28, height: 28)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(message.title)
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        Text(message.detail)
+                            .font(AppTheme.monoFontSmall)
+                            .tracking(1.5)
+                            .foregroundStyle(AppTheme.accentSoft)
+                    }
+
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .background {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(Color.black.opacity(0.92))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(
+                                    LinearGradient(
+                                        colors: [AppTheme.accent.opacity(0.24), Color.clear],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    )
+                                )
+                        }
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(AppTheme.accent.opacity(0.65), lineWidth: 0.9)
+                }
+                .overlay(alignment: .leading) {
+                    Capsule()
+                        .fill(message.isOn ? AppTheme.accent : AppTheme.accentSoft)
+                        .frame(width: 3)
+                        .padding(.vertical, 9)
+                        .padding(.leading, 4)
+                }
+                .shadow(color: AppTheme.accent.opacity(0.55), radius: 16, y: 4)
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
+            Spacer(minLength: 0)
+        }
+        .animation(.spring(response: 0.34, dampingFraction: 0.82), value: center.message)
+        .allowsHitTesting(false)
+        .accessibilityHidden(center.message == nil)
+    }
+}
+
+// MARK: - Surfaces
 
 struct RedGlassPanel: ViewModifier {
     var radius: CGFloat = 18
@@ -93,20 +296,43 @@ struct RedGlassPanel: ViewModifier {
                     .fill(.ultraThinMaterial)
                     .overlay {
                         RoundedRectangle(cornerRadius: radius, style: .continuous)
-                            .fill(AppTheme.glass)
+                            .fill(
+                                LinearGradient(
+                                    colors: [AppTheme.glass, AppTheme.pageBackground.opacity(0.94)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
                     }
             }
             .overlay {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(AppTheme.edge, lineWidth: 0.8)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [
+                                AppTheme.accent.opacity(0.55),
+                                AppTheme.auraCyan.opacity(0.18),
+                                AppTheme.accent.opacity(0.10)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 0.9
+                    )
             }
-            .shadow(color: glow ? AppTheme.glow : .clear, radius: glow ? 14 : 0, y: 0)
+            .shadow(color: glow ? AppTheme.glow : .clear, radius: glow ? 16 : 0, y: 0)
     }
 }
 
 extension View {
     func redGlassPanel(radius: CGFloat = 18, glow: Bool = true) -> some View {
         modifier(RedGlassPanel(radius: radius, glow: glow))
+    }
+
+    func auraToastHost() -> some View {
+        overlay(alignment: .top) {
+            AuraToastOverlay()
+        }
     }
 
     func settingsOptionRow() -> some View {
@@ -130,20 +356,33 @@ struct SettingsOptionCardSurface: View {
 
     var body: some View {
         RoundedRectangle(cornerRadius: radius, style: .continuous)
-            .fill(Color.black.opacity(0.92))
+            .fill(Color.black.opacity(0.94))
             .overlay {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(LinearGradient(
-                        colors: [AppTheme.accent.opacity(0.24), AppTheme.pageBackground.opacity(0.35), .clear],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ))
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                AppTheme.accent.opacity(0.22),
+                                AppTheme.accentDeep.opacity(0.30),
+                                Color.clear
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
             }
             .overlay {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(AppTheme.accent.opacity(0.72), lineWidth: 0.9)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [AppTheme.accent.opacity(0.78), AppTheme.auraCyan.opacity(0.28)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 0.9
+                    )
             }
-            .shadow(color: glow ? AppTheme.accent.opacity(0.32) : .clear, radius: glow ? 9 : 0)
+            .shadow(color: glow ? AppTheme.accent.opacity(0.30) : .clear, radius: glow ? 10 : 0)
     }
 }
 
@@ -155,13 +394,51 @@ struct RedPulseButtonStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed ? 0.965 : 1)
             .overlay {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(AppTheme.accent.opacity(configuration.isPressed ? 0.9 : 0.25), lineWidth: 1)
-                    .shadow(color: AppTheme.accent.opacity(configuration.isPressed ? 0.7 : 0.16), radius: configuration.isPressed ? 13 : 5)
+                    .strokeBorder(
+                        AppTheme.accent.opacity(configuration.isPressed ? 0.95 : 0.28),
+                        lineWidth: 1
+                    )
+                    .shadow(
+                        color: AppTheme.accent.opacity(configuration.isPressed ? 0.75 : 0.18),
+                        radius: configuration.isPressed ? 14 : 6
+                    )
                     .allowsHitTesting(false)
             }
             .animation(.spring(response: 0.24, dampingFraction: 0.60), value: configuration.isPressed)
     }
 }
+
+/// Animated horizontal scan line used on cards and headers.
+struct AuraScanLine: View {
+    var tint: Color = AppTheme.accent
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var travel: CGFloat = -1
+
+    var body: some View {
+        GeometryReader { proxy in
+            LinearGradient(
+                colors: [.clear, tint.opacity(0.85), .clear],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+            .frame(width: max(proxy.size.width * 0.42, 40), height: 1)
+            .offset(x: proxy.size.width * travel)
+            .onAppear {
+                guard !reduceMotion else {
+                    travel = 0.3
+                    return
+                }
+                withAnimation(.linear(duration: 2.6).repeatForever(autoreverses: false)) {
+                    travel = 1.4
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Components
 
 struct AppRowIcon: View {
     let systemName: String
@@ -175,7 +452,7 @@ struct AppRowIcon: View {
                 .fill(tint.opacity(0.14))
                 .overlay {
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .strokeBorder(tint.opacity(0.34), lineWidth: 0.7)
+                        .strokeBorder(tint.opacity(0.38), lineWidth: 0.7)
                 }
             Image(systemName: systemName)
                 .font(.system(size: symbolSize, weight: .medium))
@@ -199,7 +476,7 @@ struct AppSearchField: View {
                 .accessibilityHidden(true)
 
             TextField(prompt, text: $text)
-                .font(.body)
+                .font(.system(size: 15, weight: .medium, design: .monospaced))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
@@ -246,9 +523,16 @@ struct AppLogo: View {
         .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
-                .strokeBorder(AppTheme.accent.opacity(0.55), lineWidth: 0.8)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [AppTheme.accentSoft.opacity(0.9), AppTheme.accent.opacity(0.35)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 0.9
+                )
         }
-        .shadow(color: AppTheme.glow, radius: 10)
+        .shadow(color: AppTheme.accent.opacity(0.65), radius: 12)
         .accessibilityHidden(true)
     }
 }
@@ -260,20 +544,57 @@ struct BrandHeaderView: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            AppLogo(size: logoSize)
-            VStack(alignment: .leading, spacing: 4) {
+            ZStack {
+                Circle()
+                    .strokeBorder(AppTheme.accent.opacity(0.22), lineWidth: 1)
+                    .frame(width: logoSize + 14, height: logoSize + 14)
+                AppLogo(size: logoSize)
+            }
+            VStack(alignment: .leading, spacing: 5) {
                 PulsingBrandTitle(title: title)
-                if let subtitle {
-                    Text(subtitle)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(AppTheme.auraCyan)
+                        .frame(width: 5, height: 5)
+                    Text(subtitle ?? "SYSTEM ONLINE")
+                        .font(AppTheme.monoFontSmall)
+                        .tracking(1.4)
+                        .foregroundStyle(AppTheme.accentSoft.opacity(0.9))
                 }
             }
             Spacer(minLength: 0)
         }
-        .padding(10)
+        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background { SettingsOptionCardSurface(radius: 16) }
+        .background {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Color.black.opacity(0.86))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [AppTheme.accent.opacity(0.20), AppTheme.accentDeep.opacity(0.28), Color.clear],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                }
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(AppTheme.accent.opacity(0.55), lineWidth: 0.9)
+        }
+        .overlay(alignment: .bottom) {
+            AuraScanLine()
+                .frame(height: 1)
+                .padding(.horizontal, 10)
+                .padding(.bottom, 1)
+        }
+        .overlay {
+            AuraCornerBrackets(length: 13)
+                .padding(4)
+        }
+        .shadow(color: AppTheme.accent.opacity(0.32), radius: 14)
     }
 }
 
@@ -283,20 +604,326 @@ struct PulsingBrandTitle: View {
 
     var body: some View {
         Text(title)
-            .font(.headline.weight(.heavy))
+            .font(.system(size: 16, weight: .black, design: .rounded))
             .lineLimit(1)
-            .minimumScaleFactor(0.72)
-            .foregroundStyle(LinearGradient(
-                colors: [.white, AppTheme.accentSoft, .white],
-                startPoint: .leading,
-                endPoint: .trailing
-            ))
-            .shadow(color: AppTheme.accent.opacity(isGlowing ? 0.85 : 0.28), radius: isGlowing ? 15 : 5)
-            .opacity(isGlowing ? 1 : 0.78)
+            .minimumScaleFactor(0.62)
+            .foregroundStyle(
+                LinearGradient(
+                    colors: [.white, AppTheme.accentSoft, AppTheme.auraCyan, .white],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+            )
+            .shadow(color: AppTheme.accent.opacity(isGlowing ? 0.90 : 0.30), radius: isGlowing ? 16 : 5)
+            .opacity(isGlowing ? 1 : 0.82)
             .onAppear {
-                withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) {
+                withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) {
                     isGlowing = true
                 }
             }
+    }
+}
+// MARK: - Login
+
+struct AuraLoginView: View {
+    @EnvironmentObject private var license: LicenseAuthState
+    @Environment(\.appLanguage) private var language
+    @FocusState private var keyFocused: Bool
+    @State private var glowPhase = false
+    @State private var ringRotation: Double = 0
+
+    var body: some View {
+        ZStack {
+            AuraBackground()
+
+            if license.isValidatingSavedLicense {
+                validatingLayer
+            } else {
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 20) {
+                        identityHeader
+                        accessCard
+                        footer
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 26)
+                }
+            }
+        }
+        .tint(AppTheme.accent)
+        .preferredColorScheme(.dark)
+        .task {
+            withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) {
+                glowPhase = true
+            }
+            withAnimation(.linear(duration: 6).repeatForever(autoreverses: false)) {
+                ringRotation = 360
+            }
+            await license.restoreSavedLicenseIfNeeded()
+        }
+    }
+
+    private var identityHeader: some View {
+        VStack(spacing: 14) {
+            ZStack {
+                Circle()
+                    .strokeBorder(AppTheme.accent.opacity(0.16), lineWidth: 1)
+                    .frame(width: 152, height: 152)
+
+                Circle()
+                    .trim(from: 0.04, to: 0.62)
+                    .stroke(
+                        AngularGradient(
+                            colors: [AppTheme.accent, AppTheme.auraCyan, AppTheme.accent.opacity(0.05)],
+                            center: .center
+                        ),
+                        style: StrokeStyle(lineWidth: 2.4, lineCap: .round)
+                    )
+                    .frame(width: 126, height: 126)
+                    .rotationEffect(.degrees(ringRotation))
+
+                Circle()
+                    .trim(from: 0.72, to: 0.96)
+                    .stroke(AppTheme.accentSoft.opacity(0.60), style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
+                    .frame(width: 104, height: 104)
+                    .rotationEffect(.degrees(-ringRotation * 1.4))
+
+                AppLogo(size: 68)
+                    .scaleEffect(glowPhase ? 1.05 : 0.95)
+            }
+            .frame(width: 162, height: 162)
+            .shadow(color: AppTheme.accent.opacity(0.45), radius: 26)
+
+            PulsingBrandTitle(title: "𝐄𝐗𝐓𝐄𝐑𝐍𝐀𝐋 𝐁𝐋𝐀𝐙𝐄𝐃 𝐗")
+
+            Text("SECURE ACCESS TERMINAL")
+                .font(AppTheme.monoFont)
+                .tracking(2.6)
+                .foregroundStyle(AppTheme.accentSoft.opacity(0.85))
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 8)
+    }
+
+    private var accessCard: some View {
+        VStack(alignment: .leading, spacing: 15) {
+            HStack(spacing: 8) {
+                Image(systemName: "lock.shield.fill")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(AppTheme.accent)
+                Text("AUTH // LICENSE KEY")
+                    .font(AppTheme.monoFont)
+                    .tracking(1.6)
+                    .foregroundStyle(AppTheme.accentSoft)
+                Spacer(minLength: 0)
+                statusPill
+            }
+
+            Text(language.text("license.login.title"))
+                .font(.system(size: 20, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white)
+
+            Text(language.text("license.login.description"))
+                .font(.footnote)
+                .foregroundStyle(.white.opacity(0.62))
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 10) {
+                Image(systemName: "key.horizontal.fill")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(AppTheme.accentSoft.opacity(0.9))
+
+                SecureField(language.text("license.login.placeholder"), text: $license.keyInput)
+                    .font(.system(size: 14, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(.white)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.go)
+                    .focused($keyFocused)
+                    .onSubmit {
+                        Task { await license.activate() }
+                    }
+
+                Button {
+                    pasteKey()
+                } label: {
+                    Image(systemName: "doc.on.clipboard.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(AppTheme.accentSoft)
+                        .frame(width: 30, height: 30)
+                        .background(AppTheme.accent.opacity(0.16), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(language.text("license.login.paste"))
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 11)
+            .background {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color.black.opacity(0.78))
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(
+                        keyFocused ? AppTheme.accent : AppTheme.accent.opacity(0.34),
+                        lineWidth: keyFocused ? 1.3 : 0.9
+                    )
+            }
+            .shadow(color: AppTheme.accent.opacity(keyFocused ? 0.45 : 0.10), radius: keyFocused ? 12 : 4)
+
+            Button {
+                keyFocused = false
+                Task { await license.activate() }
+            } label: {
+                HStack(spacing: 8) {
+                    if license.isBusy {
+                        ProgressView()
+                            .progressViewStyle(.circular)
+                            .tint(.white)
+                            .scaleEffect(0.8)
+                    } else {
+                        Image(systemName: "bolt.shield.fill")
+                            .font(.system(size: 14, weight: .bold))
+                    }
+                    Text(license.isBusy ? "VERIFICANDO..." : "ACTIVAR LICENCIA")
+                        .font(.system(size: 13, weight: .heavy, design: .monospaced))
+                        .tracking(1.4)
+                }
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .background {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [AppTheme.accentDeep, AppTheme.accent.opacity(0.85)],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+                }
+            }
+            .buttonStyle(RedPulseButtonStyle(cornerRadius: 12))
+            .disabled(license.isBusy)
+            .opacity(license.isBusy ? 0.75 : 1)
+
+            if !license.statusMessage.isEmpty {
+                HStack(alignment: .top, spacing: 7) {
+                    Image(systemName: license.isAuthorized ? "checkmark.shield.fill" : "exclamationmark.triangle.fill")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(license.isAuthorized ? AppTheme.auraCyan : .orange)
+                    Text(license.statusMessage)
+                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .foregroundStyle(.white.opacity(0.78))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
+                .padding(10)
+                .background {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(Color.black.opacity(0.55))
+                }
+            }
+
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(AppTheme.auraCyan)
+                    .frame(width: 5, height: 5)
+                Text("TLS // HANDSHAKE ENCRYPTED")
+                    .font(AppTheme.monoFontSmall)
+                    .tracking(1.2)
+                    .foregroundStyle(.white.opacity(0.38))
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(18)
+        .background {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(Color.black.opacity(0.90))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [AppTheme.accent.opacity(0.20), AppTheme.accentDeep.opacity(0.22), Color.clear],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                }
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(AppTheme.accent.opacity(0.55), lineWidth: 1)
+        }
+        .overlay {
+            AuraCornerBrackets(length: 16, lineWidth: 1.2)
+                .padding(5)
+        }
+        .shadow(color: AppTheme.accent.opacity(0.32), radius: 20)
+    }
+
+    private var statusPill: some View {
+        HStack(spacing: 5) {
+            Circle()
+                .fill(license.isAuthorized ? Color.green : AppTheme.accent)
+                .frame(width: 5, height: 5)
+            Text(license.isAuthorized ? "LINKED" : "SECURE")
+                .font(AppTheme.monoFontSmall)
+                .tracking(1.1)
+                .foregroundStyle(.white.opacity(0.82))
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background {
+            Capsule().strokeBorder(AppTheme.accent.opacity(0.55), lineWidth: 0.8)
+        }
+    }
+
+    private var validatingLayer: some View {
+        VStack(spacing: 22) {
+            ZStack {
+                Circle()
+                    .fill(AppTheme.accent.opacity(0.20))
+                    .frame(width: 140, height: 140)
+                    .blur(radius: 22)
+
+                Circle()
+                    .trim(from: 0.08, to: 0.82)
+                    .stroke(AppTheme.accentSoft, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                    .frame(width: 108, height: 108)
+                    .rotationEffect(.degrees(ringRotation))
+
+                AppLogo(size: 70)
+                    .scaleEffect(glowPhase ? 1.08 : 0.94)
+            }
+            .frame(width: 150, height: 150)
+
+            Text(language.text("license.login.validating_license"))
+                .font(.system(size: 12, weight: .heavy, design: .monospaced))
+                .tracking(1.8)
+                .foregroundStyle(.white)
+
+            Text("AURA ENGINE // SYNC")
+                .font(AppTheme.monoFontSmall)
+                .tracking(1.4)
+                .foregroundStyle(AppTheme.accentSoft.opacity(0.7))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var footer: some View {
+        VStack(spacing: 5) {
+            Text("EXTERNAL BLZ X - AURA BUILD")
+            Text("AES-256 // KEYCHAIN VAULT // DEVICE BOUND")
+        }
+        .font(AppTheme.monoFontSmall)
+        .tracking(1.1)
+        .foregroundStyle(.white.opacity(0.32))
+        .padding(.top, 2)
+    }
+
+    private func pasteKey() {
+        guard let value = UIPasteboard.general.string else { return }
+        license.keyInput = value.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

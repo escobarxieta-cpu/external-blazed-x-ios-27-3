@@ -32,7 +32,7 @@ struct ThreeOneOSFiveApp: App {
         SecuritySuiteProbe.denyDebugger()
         ["activation_granted", "activation_account", "activation_password", "activation_uuid", "activation_expires_at"]
             .forEach(UserDefaults.standard.removeObject(forKey:))
-        log("app: Support Patch launching — iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)) \(AppInfo.machineName)")
+        log("app: Support Patch launching - iOS \(AppInfo.osVersion) (\(AppInfo.osBuild)) \(AppInfo.machineName)")
     }
 
     private var language: AppLanguage {
@@ -52,7 +52,7 @@ struct ThreeOneOSFiveApp: App {
                 if appState.securityBlocked {
                     SecurityBlockView(reason: appState.securityMessage)
                 } else if !licenseState.isAuthorized {
-                    LicenseLoginView()
+                    AuraLoginView()
                         .environmentObject(licenseState)
                         .environment(\.appLanguage, .spanish)
                         .environment(\.locale, AppLanguage.spanish.locale)
@@ -91,6 +91,7 @@ struct ThreeOneOSFiveApp: App {
             )
             .preferredColorScheme(.dark)
             .tint(AppTheme.accent)
+            .auraToastHost()
             .sheet(isPresented: $showAttribution) {
                 DisplayAttributionSheet()
             }
@@ -143,20 +144,34 @@ struct SecurityBlockView: View {
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
-            VStack(spacing: 16) {
-                Image(systemName: "shield.lefthalf.filled")
-                    .font(.system(size: 48, weight: .bold))
-                    .foregroundStyle(.red)
+            AuraBackground()
+            VStack(spacing: 18) {
+                ZStack {
+                    Circle()
+                        .strokeBorder(AppTheme.accent.opacity(0.25), lineWidth: 1)
+                        .frame(width: 118, height: 118)
+                    Image(systemName: "shield.lefthalf.filled")
+                        .font(.system(size: 46, weight: .bold))
+                        .foregroundStyle(.orange)
+                        .shadow(color: .orange.opacity(0.55), radius: 16)
+                }
+                Text("AURA ENGINE // LOCKED")
+                    .font(AppTheme.monoFontSmall)
+                    .tracking(2)
+                    .foregroundStyle(AppTheme.accentSoft)
                 Text("Ứng dụng đã bị khóa")
-                    .font(.title2.weight(.bold))
+                    .font(.title2.weight(.heavy))
                     .foregroundStyle(.white)
                 Text(reason)
                     .multilineTextAlignment(.center)
-                    .foregroundStyle(.white.opacity(0.8))
+                    .foregroundStyle(.white.opacity(0.78))
                     .frame(maxWidth: 420)
             }
             .padding(24)
+            .overlay {
+                AuraCornerBrackets(length: 18)
+                    .padding(10)
+            }
         }
     }
 }
@@ -218,7 +233,7 @@ class AppState: ObservableObject {
         }
 
         if ExploitSupportPolicy.usesImportedPairing(major: v.major, minor: v.minor, patch: v.patch) {
-            log("app: iOS \(AppInfo.osVersion) uses Airlift — import pairing file and connect LocalDev")
+            log("app: iOS \(AppInfo.osVersion) uses Airlift - import pairing file and connect LocalDev")
             return
         }
 
@@ -277,13 +292,13 @@ class AppState: ObservableObject {
                 if ok {
                     self.exploitStatus = .success(method: "kexploit")
                     if KernelExploit.requiresSandboxEscape {
-                        log("app: kernel exploit success — sandbox access verified")
+                        log("app: kernel exploit success - sandbox access verified")
                     } else {
-                        log("app: kernel exploit success — kernel access active")
+                        log("app: kernel exploit success - kernel access active")
                     }
                 } else {
                     self.exploitStatus = .failed(method: "kexploit", code: -1)
-                    log("app: kernel exploit failed — relaunch the app before retrying")
+                    log("app: kernel exploit failed - relaunch the app before retrying")
                 }
             }
         }

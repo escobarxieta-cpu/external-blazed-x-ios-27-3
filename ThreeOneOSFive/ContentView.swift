@@ -147,13 +147,14 @@ private struct DashboardView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 10) {
+                VStack(spacing: 12) {
                     BrandHeaderView(
                         logoSize: 70,
                         title: "𝐄𝐗𝐓𝐄𝐑𝐍𝐀𝐋 𝐁𝐋𝐀𝐙𝐄𝐃 𝐗"
                     )
                         .padding(.horizontal, AppTheme.pageInset)
                         .padding(.top, 4)
+                    statusConsole
                     deviceSection
                     VStack(spacing: 12) {
                         FreeFireGameEntryView(game: .max)
@@ -161,25 +162,97 @@ private struct DashboardView: View {
                         FreeFireGameEntryView(game: .capCut)
                     }
                 }
-                .padding(.vertical, 8)
+                .padding(.vertical, 10)
             }
-            .background {
-                ZStack {
-                    NeonBackdrop()
-                    FallingRedParticlesBackdrop()
-                }
-            }
+            .background { AuraBackground() }
             .navigationBarTitleDisplayMode(.inline)
             .tint(AppTheme.accent)
         }
     }
 
+    private var statusConsole: some View {
+        HStack(spacing: 12) {
+            ZStack {
+                Circle()
+                    .fill(AppTheme.accent.opacity(0.16))
+                    .frame(width: 42, height: 42)
+                Image(systemName: appState.isSupported ? "checkmark.shield.fill" : "exclamationmark.triangle.fill")
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(appState.isSupported ? AppTheme.auraCyan : .orange)
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                Text("AURA ENGINE // CORE")
+                    .font(AppTheme.monoFontSmall)
+                    .tracking(1.8)
+                    .foregroundStyle(AppTheme.accentSoft)
+                Text(language.text(appState.isSupported ? "settings.supported" : "settings.exploit_unverified"))
+                    .font(.system(size: 13, weight: .heavy, design: .monospaced))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            Spacer(minLength: 0)
+            Text(appState.securityBlocked ? "LOCK" : "READY")
+                .font(AppTheme.monoFontSmall)
+                .tracking(1.6)
+                .foregroundStyle(appState.securityBlocked ? .orange : AppTheme.auraCyan)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background {
+                    Capsule().strokeBorder(AppTheme.accent.opacity(0.5), lineWidth: 0.8)
+                }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Color.black.opacity(0.88))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [AppTheme.accent.opacity(0.18), AppTheme.accentDeep.opacity(0.20), Color.clear],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                }
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(AppTheme.accent.opacity(0.50), lineWidth: 0.9)
+        }
+        .overlay(alignment: .bottom) {
+            AuraScanLine()
+                .frame(height: 1)
+                .padding(.horizontal, 12)
+                .padding(.bottom, 1)
+        }
+        .overlay {
+            AuraCornerBrackets(length: 11)
+                .padding(4)
+        }
+        .shadow(color: AppTheme.accent.opacity(0.28), radius: 12)
+        .padding(.horizontal, AppTheme.pageInset)
+    }
+
     private var deviceSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(language.text("dashboard.device_status"))
-                .font(.caption.weight(.bold))
-                .foregroundStyle(AppTheme.accentSoft)
-                .textCase(.uppercase)
+            HStack(spacing: 6) {
+                RoundedRectangle(cornerRadius: 1)
+                    .fill(AppTheme.accent)
+                    .frame(width: 3, height: 11)
+                Text(language.text("dashboard.device_status"))
+                    .font(AppTheme.monoFontSmall)
+                    .tracking(1.8)
+                    .foregroundStyle(AppTheme.accentSoft)
+                    .textCase(.uppercase)
+                Spacer(minLength: 0)
+                Text("SYS // STATUS")
+                    .font(AppTheme.monoFontSmall)
+                    .tracking(1.2)
+                    .foregroundStyle(.white.opacity(0.30))
+            }
 
             DashboardStatusRow(
                 title: language.text("dashboard.hardware_model"),
@@ -211,6 +284,15 @@ private struct DashboardView: View {
                 )
             }
         }
+        .padding(12)
+        .background {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Color.black.opacity(0.80))
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(AppTheme.accent.opacity(0.28), lineWidth: 0.8)
+        }
         .padding(.horizontal, AppTheme.pageInset)
     }
 }
@@ -224,17 +306,23 @@ private struct DashboardStatusRow: View {
     var body: some View {
         HStack(spacing: 10) {
             AppRowIcon(systemName: systemImage, tint: tint, symbolSize: 15, frameSize: 30)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(AppTheme.monoFontSmall)
+                    .tracking(1.1)
+                    .textCase(.uppercase)
+                    .foregroundStyle(.white.opacity(0.45))
                 Text(value)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(tint == AppTheme.accent ? Color.primary : tint)
+                    .font(.system(size: 13, weight: .bold, design: .monospaced))
+                    .foregroundStyle(tint == AppTheme.accent ? Color.white : tint)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.75)
+                    .minimumScaleFactor(0.7)
             }
             Spacer(minLength: 0)
+            Circle()
+                .fill(tint)
+                .frame(width: 5, height: 5)
+                .shadow(color: tint.opacity(0.8), radius: 4)
         }
         .settingsOptionCardContent()
     }
@@ -366,19 +454,53 @@ private struct FreeFireGameEntryView: View {
             }
         } label: {
             VStack(spacing: 10) {
-                FreeFireArtwork(game: game, size: 68)
+                ZStack {
+                    Circle()
+                        .strokeBorder(AppTheme.accent.opacity(isAvailable ? 0.45 : 0.15), lineWidth: 1)
+                        .frame(width: 84, height: 84)
+                    FreeFireArtwork(game: game, size: 68)
+                }
+                .frame(width: 88, height: 88)
+                .shadow(color: AppTheme.accent.opacity(isAvailable ? 0.45 : 0), radius: 16)
+
                 Text(language.text(game.titleKey))
-                    .font(.headline)
-                    .foregroundStyle(isAvailable ? .primary : .secondary)
-                if !isAvailable {
-                    Text(language.text("dashboard.unavailable"))
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                    .font(.system(size: 15, weight: .heavy, design: .rounded))
+                    .foregroundStyle(isAvailable ? .white : .white.opacity(0.45))
+
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(isAvailable ? AppTheme.auraCyan : Color.orange)
+                        .frame(width: 5, height: 5)
+                    Text(isAvailable ? "TAP TO CONNECT" : language.text("dashboard.unavailable"))
+                        .font(AppTheme.monoFontSmall)
+                        .tracking(1.4)
+                        .foregroundStyle(isAvailable ? AppTheme.accentSoft : .orange.opacity(0.85))
                 }
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 20)
-            .background { SettingsOptionCardSurface(radius: 18) }
+            .padding(.vertical, 18)
+            .background {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(Color.black.opacity(0.86))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: [AppTheme.accent.opacity(0.18), Color.clear],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                    }
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .strokeBorder(AppTheme.accent.opacity(isAvailable ? 0.55 : 0.20), lineWidth: 0.9)
+            }
+            .overlay {
+                AuraCornerBrackets(length: 13)
+                    .padding(5)
+            }
             .opacity(isAvailable ? 1 : 0.7)
         }
         .buttonStyle(RedPulseButtonStyle(cornerRadius: 18))
@@ -419,6 +541,7 @@ private struct FreeFirePatchView: View {
     @State private var isLoading = true
     @State private var loadError: String?
     @State private var isGameAvailable: Bool
+    @Namespace private var patchTabNamespace
 
     init(game: FreeFireGame) {
         self.game = game
@@ -501,7 +624,7 @@ private struct FreeFirePatchView: View {
     // MARK: - Display Name
     private func aimDisplayName(for item: PatchLibraryItem) -> String {
         let name = item.project?.name ?? item.packageURL.deletingPathExtension().lastPathComponent
-        // Display labels only — the internal project names stay untouched.
+        // Display labels only - the internal project names stay untouched.
         switch normalizedPatchName(item.packageURL.deletingPathExtension().lastPathComponent) {
         case "aimcuello95", "aimcuello95freefire": return "Aim Cuello"
         case "aimpecho95", "aimpecho95freefire": return "Aim Pecho"
@@ -549,13 +672,37 @@ private struct FreeFirePatchView: View {
     // MARK: - Body
     var body: some View {
         ScrollView {
-            VStack(spacing: 16) {
+            VStack(spacing: 14) {
+                ZStack {
+                    Circle()
+                        .strokeBorder(AppTheme.accent.opacity(0.30), lineWidth: 1)
+                        .frame(width: 134, height: 134)
+                    Circle()
+                        .trim(from: 0.10, to: 0.90)
+                        .stroke(
+                            AngularGradient(colors: [AppTheme.accent, AppTheme.auraCyan, AppTheme.accent], center: .center),
+                            style: StrokeStyle(lineWidth: 2.2, lineCap: .round)
+                        )
+                        .frame(width: 118, height: 118)
+                        .rotationEffect(.degrees(Double(selectedSegment) * 120))
+                        .animation(.spring(response: 0.42, dampingFraction: 0.72), value: selectedSegment)
+                    FreeFireArtwork(game: game, size: 104)
+                }
+                .frame(width: 146, height: 146)
+                .shadow(color: AppTheme.accent.opacity(0.45), radius: 20)
+
                 Text(language.text(game.titleKey))
-                    .font(.title2.weight(.semibold))
+                    .font(.system(size: 19, weight: .heavy, design: .rounded))
                     .frame(maxWidth: .infinity)
-                FreeFireArtwork(game: game, size: 112)
-                Text(language.text(game.titleKey))
-                    .font(.headline)
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(isGameAvailable ? AppTheme.auraCyan : Color.orange)
+                        .frame(width: 5, height: 5)
+                    Text("PATCH CONTROL // iOS \(AppInfo.osVersion)")
+                        .font(AppTheme.monoFontSmall)
+                        .tracking(1.5)
+                        .foregroundStyle(AppTheme.accentSoft.opacity(0.85))
+                }
 
                 if isLoading {
                     ProgressView(language.text("freefire.loading"))
@@ -574,13 +721,26 @@ private struct FreeFirePatchView: View {
                     }
 
                     if game != .capCut {
-                        Picker(language.text("freefire.patch_type"), selection: $selectedSegment) {
-                            Label(language.text("freefire.aim_selection"), systemImage: "scope").tag(0)
-                            Label(language.text("freefire.holograms"), systemImage: "location.fill").tag(1)
-                            Label(language.text("freefire.mod_skin"), systemImage: "paintbrush.fill").tag(2)
+                        HStack(spacing: 6) {
+                            patchTab(index: 0, titleKey: "freefire.aim_selection", systemImage: "scope")
+                            patchTab(index: 1, titleKey: "freefire.holograms", systemImage: "location.fill")
+                            patchTab(index: 2, titleKey: "freefire.mod_skin", systemImage: "paintbrush.fill")
                         }
-                        .pickerStyle(.segmented)
-                        .redGlassPanel(radius: 16)
+                        .padding(5)
+                        .background {
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(Color.black.opacity(0.86))
+                        }
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .strokeBorder(AppTheme.accent.opacity(0.38), lineWidth: 0.9)
+                        }
+                        .overlay(alignment: .bottom) {
+                            AuraScanLine()
+                                .frame(height: 1)
+                                .padding(.horizontal, 12)
+                                .padding(.bottom, 1)
+                        }
                     }
 
                     if game == .capCut {
@@ -665,12 +825,7 @@ private struct FreeFirePatchView: View {
             }
             .padding(16)
         }
-        .background {
-            ZStack {
-                NeonBackdrop()
-                FallingRedParticlesBackdrop()
-            }
-        }
+        .background { AuraBackground() }
         .tint(AppTheme.accent)
         .navigationTitle(language.text(game.titleKey))
         .navigationBarTitleDisplayMode(.inline)
@@ -697,6 +852,38 @@ private struct FreeFirePatchView: View {
                 .zIndex(10)
             }
         }
+    }
+
+    private func patchTab(index: Int, titleKey: String, systemImage: String) -> some View {
+        let isActive = selectedSegment == index
+        return Button {
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
+                selectedSegment = index
+            }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 11, weight: .bold))
+                Text(language.text(titleKey))
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .tracking(0.5)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.55)
+            }
+            .foregroundStyle(isActive ? .white : AppTheme.accentSoft.opacity(0.72))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .background {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(isActive ? AppTheme.accent.opacity(0.30) : Color.clear)
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(isActive ? AppTheme.accent.opacity(0.85) : Color.clear, lineWidth: 1)
+            }
+            .shadow(color: isActive ? AppTheme.accent.opacity(0.50) : .clear, radius: 8)
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - Hàm tải patch (chạy background)
@@ -847,45 +1034,114 @@ private struct PatchToggleCard: View {
     @State private var isPulsing = false
 
     var body: some View {
-        Toggle(isOn: $isOn) {
-            Label(title, systemImage: systemImage)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(isOn ? Color.white : Color.primary)
-        }
-        .tint(AppTheme.accent)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 13)
-        .background {
-            RoundedRectangle(cornerRadius: 15, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            AppTheme.accent.opacity(isOn ? 0.40 : 0.16),
-                            Color.black.opacity(0.90)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
+        Button {
+            guard !disabled else { return }
+            let next = !isOn
+            withAnimation(.spring(response: 0.30, dampingFraction: 0.76)) {
+                isOn = next
+            }
+            AuraToastCenter.shared.show(
+                title: title,
+                detail: next ? "OPCIÓN ACTIVADA" : "OPCIÓN RESTAURADA",
+                isOn: next
+            )
+        } label: {
+            HStack(spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .fill((isOn ? AppTheme.accent : AppTheme.accentSoft).opacity(isOn ? 0.22 : 0.10))
+                    Image(systemName: systemImage)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(isOn ? AppTheme.accent : AppTheme.accentSoft.opacity(0.85))
+                }
+                .frame(width: 34, height: 34)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .strokeBorder(AppTheme.accent.opacity(isOn ? 0.70 : 0.28), lineWidth: 0.8)
+                }
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title)
+                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.72)
+                    Text(isOn ? "PROTOCOL // ACTIVE" : "PROTOCOL // IDLE")
+                        .font(AppTheme.monoFontSmall)
+                        .tracking(1.2)
+                        .foregroundStyle(isOn ? AppTheme.auraCyan : .white.opacity(0.34))
+                }
+
+                Spacer(minLength: 0)
+
+                ZStack {
+                    Capsule()
+                        .fill(isOn ? AppTheme.accent.opacity(0.85) : Color.white.opacity(0.10))
+                        .frame(width: 40, height: 21)
+                        .overlay {
+                            Capsule()
+                                .strokeBorder(AppTheme.accent.opacity(isOn ? 0.90 : 0.28), lineWidth: 0.8)
+                        }
+                    Circle()
+                        .fill(.white)
+                        .frame(width: 15, height: 15)
+                        .shadow(color: isOn ? AppTheme.accent : .clear, radius: 6)
+                        .offset(x: isOn ? 9.5 : -9.5)
+                }
+            }
+            .padding(.horizontal, 13)
+            .padding(.vertical, 12)
+            .background {
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .fill(Color.black.opacity(0.88))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 15, style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: [
+                                        AppTheme.accent.opacity(isOn ? 0.34 : 0.10),
+                                        AppTheme.accentDeep.opacity(isOn ? 0.26 : 0.08),
+                                        Color.clear
+                                    ],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                    }
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .strokeBorder(
+                        AppTheme.accent.opacity(isOn ? (isPulsing ? 1.0 : 0.60) : 0.30),
+                        lineWidth: isOn ? 1.3 : 0.9
                     )
-                )
+            }
+            .overlay(alignment: .leading) {
+                Capsule()
+                    .fill(isOn ? AppTheme.accent : Color.white.opacity(0.16))
+                    .frame(width: 3)
+                    .padding(.vertical, isOn ? 8 : 18)
+            }
+            .overlay(alignment: .bottom) {
+                if isOn {
+                    AuraScanLine()
+                        .frame(height: 1)
+                        .padding(.horizontal, 12)
+                }
+            }
+            .shadow(
+                color: AppTheme.accent.opacity(isOn ? (isPulsing ? 0.62 : 0.30) : 0.08),
+                radius: isOn ? (isPulsing ? 16 : 9) : 4
+            )
         }
-        .overlay {
-            RoundedRectangle(cornerRadius: 15, style: .continuous)
-                .strokeBorder(
-                    AppTheme.accent.opacity(isOn ? (isPulsing ? 1.0 : 0.55) : 0.34),
-                    lineWidth: isOn ? 1.4 : 1
-                )
-        }
-        .shadow(
-            color: AppTheme.accent.opacity(isOn ? (isPulsing ? 0.72 : 0.34) : 0.10),
-            radius: isOn ? (isPulsing ? 18 : 9) : 4
-        )
-        .animation(.spring(response: 0.28, dampingFraction: 0.72), value: isOn)
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .opacity(disabled ? 0.55 : 1)
         .onAppear {
             withAnimation(.easeInOut(duration: 1.05).repeatForever(autoreverses: true)) {
                 isPulsing = true
             }
         }
-        .disabled(disabled)
     }
 }
 
