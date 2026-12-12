@@ -1,1 +1,27 @@
+head: ef0de33855e9ea7dbb0d74dcc505e91367ea2b23
+--- errors
 /Users/runner/work/external-blazed-x-ios-27-3/external-blazed-x-ios-27-3/ThreeOneOSFive/views/PatchProjectsView.swift:338:38: error: the compiler is unable to type-check this expression in reasonable time; try breaking up the expression into distinct sub-expressions
+--- context PatchProjectsView 330-350
+                    } footer: {
+                        Text(language.text("patch.workspace_detail_footer"))
+                    }
+                } else {
+                    Section {
+                        ForEach(project.rules) { rule in
+                            Button {
+                                editingRule = rule
+                            } label: {
+                                ruleSummaryRow(rule)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityHint(language.text("patch.edit_rule_hint"))
+                        }
+                    } header: {
+                        Text(language.text("patch.rules"))
+                    } footer: {
+                        Text(language.text("patch.legacy_footer"))
+                    }
+                }
+
+--- ruleSummaryRow present: 2
+--- aim code present: 1
