@@ -185,7 +185,8 @@
 "dashboard.app_missing_message" = "Instala la app en este dispositivo para abrir sus parches.";
 
 "license.login.title" = "Activar licencia";
-"license.login.description" = "Pega la clave de licencia de KeyAuth para continuar.";
+"license.login.description" = "Pega la Clave de Licencia del External para continuar.";
+"settings.supported" = "Compatible";
 "license.login.placeholder" = "Clave de licencia";
 "license.login.paste" = "Pegar clave del portapapeles";
 "license.login.activate" = "Validar licencia";

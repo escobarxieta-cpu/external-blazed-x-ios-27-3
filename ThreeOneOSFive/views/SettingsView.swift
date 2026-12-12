@@ -12,7 +12,7 @@ struct SettingsView: View {
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var license: LicenseAuthState
     @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.english.rawValue
-    @State private var isLicenseExpanded = false
+    @State private var isLicenseExpanded = true
     @State private var isLicenseTierVisible = true
     @State private var isPairingReady = false
     @State private var isPairingExpanded = false
@@ -44,7 +44,7 @@ struct SettingsView: View {
                             HStack(spacing: 10) {
                                 AppRowIcon(
                                     systemName: license.isAuthorized ? "checkmark.seal.fill" : "xmark.seal.fill",
-                                    tint: license.isAuthorized ? .red : .orange
+                                    tint: license.isAuthorized ? AppTheme.accent : .orange
                                 )
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(language.text("settings.license_status"))

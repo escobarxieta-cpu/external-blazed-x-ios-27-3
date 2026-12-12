@@ -336,14 +336,7 @@ struct PatchProjectDetailView: View {
                             Button {
                                 editingRule = rule
                             } label: {
-                                HStack(spacing: 10) {
-                                    ruleSummary(rule)
-                                    Spacer(minLength: 8)
-                                    Image(systemName: "chevron.right")
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(.tertiary)
-                                }
-                                .contentShape(Rectangle())
+                                ruleSummaryRow(rule)
                             }
                             .buttonStyle(.plain)
                             .accessibilityHint(language.text("patch.edit_rule_hint"))
@@ -456,6 +449,17 @@ struct PatchProjectDetailView: View {
             PatchActivityView(items: [request.url])
                 .ignoresSafeArea()
         }
+    }
+
+    private func ruleSummaryRow(_ rule: PatchRule) -> some View {
+        HStack(spacing: 10) {
+            ruleSummary(rule)
+            Spacer(minLength: 8)
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.tertiary)
+        }
+        .contentShape(Rectangle())
     }
 
     private func actionLabel(_ key: String, systemImage: String) -> some View {

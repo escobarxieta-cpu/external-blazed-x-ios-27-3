@@ -174,6 +174,87 @@ struct AuraCornerBrackets: View {
     }
 }
 
+/// Blue electric border that traces the edges of any rounded surface.
+struct AuraLightningBorder: View {
+    var cornerRadius: CGFloat = 16
+    var lineWidth: CGFloat = 1.1
+    var amplitude: CGFloat = 2.4
+    var intensity: Double = 0.85
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 6.0, paused: reduceMotion)) { timeline in
+            let time = timeline.date.timeIntervalSinceReferenceDate
+            Canvas { context, size in
+                guard size.width > 10, size.height > 10 else { return }
+                let rect = CGRect(origin: .zero, size: size).insetBy(dx: 0.9, dy: 0.9)
+                let r = min(cornerRadius, min(rect.width, rect.height) / 2)
+
+                func bolt(_ a: CGPoint, _ b: CGPoint, seed: Double) -> Path {
+                    var path = Path()
+                    path.move(to: a)
+                    let steps = 8
+                    let dx = b.x - a.x
+                    let dy = b.y - a.y
+                    let length = max(hypot(dx, dy), 0.001)
+                    let nx = -dy / length
+                    let ny = dx / length
+                    for step in 1..<steps {
+                        let f = CGFloat(step) / CGFloat(steps)
+                        let base = CGPoint(x: a.x + dx * f, y: a.y + dy * f)
+                        let noise = sin(Double(step) * 2.3 + seed + time * 1.7)
+                            * cos(Double(step) * 1.1 - seed * 0.6 + time * 1.1)
+                        let offset = CGFloat(noise) * amplitude
+                        path.addLine(to: CGPoint(x: base.x + nx * offset, y: base.y + ny * offset))
+                    }
+                    path.addLine(to: b)
+                    return path
+                }
+
+                let edges: [(CGPoint, CGPoint, Double)] = [
+                    (CGPoint(x: rect.minX + r, y: rect.minY), CGPoint(x: rect.maxX - r, y: rect.minY), 0.4),
+                    (CGPoint(x: rect.maxX, y: rect.minY + r), CGPoint(x: rect.maxX, y: rect.maxY - r), 2.1),
+                    (CGPoint(x: rect.maxX - r, y: rect.maxY), CGPoint(x: rect.minX + r, y: rect.maxY), 4.0),
+                    (CGPoint(x: rect.minX, y: rect.maxY - r), CGPoint(x: rect.minX, y: rect.minY + r), 5.6)
+                ]
+
+                let flicker = 0.55 + 0.45 * abs(sin(time * 2.4))
+                let path = Path { combined in
+                    for edge in edges {
+                        combined.addPath(bolt(edge.0, edge.1, seed: edge.2))
+                    }
+                    combined.move(to: CGPoint(x: rect.minX, y: rect.minY + r))
+                    combined.addArc(
+                        center: CGPoint(x: rect.minX + r, y: rect.minY + r),
+                        radius: r, startAngle: .degrees(180), endAngle: .degrees(270), clockwise: false
+                    )
+                    combined.move(to: CGPoint(x: rect.maxX - r, y: rect.minY))
+                    combined.addArc(
+                        center: CGPoint(x: rect.maxX - r, y: rect.minY + r),
+                        radius: r, startAngle: .degrees(270), endAngle: .degrees(360), clockwise: false
+                    )
+                    combined.move(to: CGPoint(x: rect.maxX, y: rect.maxY - r))
+                    combined.addArc(
+                        center: CGPoint(x: rect.maxX - r, y: rect.maxY - r),
+                        radius: r, startAngle: .degrees(0), endAngle: .degrees(90), clockwise: false
+                    )
+                    combined.move(to: CGPoint(x: rect.minX + r, y: rect.maxY))
+                    combined.addArc(
+                        center: CGPoint(x: rect.minX + r, y: rect.maxY - r),
+                        radius: r, startAngle: .degrees(90), endAngle: .degrees(180), clockwise: false
+                    )
+                }
+
+                context.stroke(path, with: .color(AppTheme.accent.opacity(0.30 * intensity)), lineWidth: lineWidth * 3.4)
+                context.stroke(path, with: .color(AppTheme.accent.opacity(intensity * (0.55 + 0.45 * flicker))), lineWidth: lineWidth)
+                context.stroke(path, with: .color(AppTheme.accentSoft.opacity(intensity * 0.45 * flicker)), lineWidth: lineWidth * 0.5)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 // MARK: - Toast
 
 struct AuraToastMessage: Identifiable, Equatable {
@@ -320,6 +401,9 @@ struct RedGlassPanel: ViewModifier {
                         lineWidth: 0.9
                     )
             }
+            .overlay {
+                AuraLightningBorder(cornerRadius: radius, intensity: 0.75)
+            }
             .shadow(color: glow ? AppTheme.glow : .clear, radius: glow ? 16 : 0, y: 0)
     }
 }
@@ -381,6 +465,9 @@ struct SettingsOptionCardSurface: View {
                         ),
                         lineWidth: 0.9
                     )
+            }
+            .overlay {
+                AuraLightningBorder(cornerRadius: radius, intensity: 0.65)
             }
             .shadow(color: glow ? AppTheme.accent.opacity(0.30) : .clear, radius: glow ? 10 : 0)
     }
@@ -594,6 +681,9 @@ struct BrandHeaderView: View {
             AuraCornerBrackets(length: 13)
                 .padding(4)
         }
+        .overlay {
+            AuraLightningBorder(cornerRadius: 16, lineWidth: 1.2, intensity: 0.95)
+        }
         .shadow(color: AppTheme.accent.opacity(0.32), radius: 14)
     }
 }
@@ -711,9 +801,9 @@ struct AuraLoginView: View {
                 Image(systemName: "lock.shield.fill")
                     .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(AppTheme.accent)
-                Text("AUTH // LICENSE KEY")
+                Text("LICENSE KEY")
                     .font(AppTheme.monoFont)
-                    .tracking(1.6)
+                    .tracking(2.4)
                     .foregroundStyle(AppTheme.accentSoft)
                 Spacer(minLength: 0)
                 statusPill
@@ -859,6 +949,9 @@ struct AuraLoginView: View {
             AuraCornerBrackets(length: 16, lineWidth: 1.2)
                 .padding(5)
         }
+        .overlay {
+            AuraLightningBorder(cornerRadius: 18, lineWidth: 1.3, intensity: 1)
+        }
         .shadow(color: AppTheme.accent.opacity(0.32), radius: 20)
     }
 
@@ -903,17 +996,23 @@ struct AuraLoginView: View {
                 .tracking(1.8)
                 .foregroundStyle(.white)
 
-            Text("AURA ENGINE // SYNC")
-                .font(AppTheme.monoFontSmall)
-                .tracking(1.4)
-                .foregroundStyle(AppTheme.accentSoft.opacity(0.7))
+            PulsingBrandTitle(title: "𝐄𝐗𝐓𝐄𝐑𝐍𝐀𝐋 𝐁𝐋𝐀𝐙𝐄𝐃 𝐗")
+                .frame(maxWidth: 260)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var footer: some View {
         VStack(spacing: 5) {
-            Text("EXTERNAL BLZ X - AURA BUILD")
+            HStack(spacing: 6) {
+                Image(systemName: "desktopcomputer")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(AppTheme.accent)
+                    .shadow(color: AppTheme.accent.opacity(0.75), radius: 6)
+                Text("DEV & REVERSE ENGINEERING")
+                    .tracking(1.4)
+                    .foregroundStyle(AppTheme.accentSoft.opacity(0.62))
+            }
             Text("AES-256 // KEYCHAIN VAULT // DEVICE BOUND")
         }
         .font(AppTheme.monoFontSmall)

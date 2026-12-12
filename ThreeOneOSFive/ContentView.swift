@@ -181,7 +181,7 @@ private struct DashboardView: View {
                     .foregroundStyle(appState.isSupported ? AppTheme.auraCyan : .orange)
             }
             VStack(alignment: .leading, spacing: 3) {
-                Text("AURA ENGINE // CORE")
+                Text("EXTERNAL // CORE")
                     .font(AppTheme.monoFontSmall)
                     .tracking(1.8)
                     .foregroundStyle(AppTheme.accentSoft)
@@ -231,6 +231,9 @@ private struct DashboardView: View {
         .overlay {
             AuraCornerBrackets(length: 11)
                 .padding(4)
+        }
+        .overlay {
+            AuraLightningBorder(cornerRadius: 14, intensity: 0.8)
         }
         .shadow(color: AppTheme.accent.opacity(0.28), radius: 12)
         .padding(.horizontal, AppTheme.pageInset)
@@ -501,6 +504,9 @@ private struct FreeFireGameEntryView: View {
                 AuraCornerBrackets(length: 13)
                     .padding(5)
             }
+            .overlay {
+                AuraLightningBorder(cornerRadius: 18, intensity: isAvailable ? 0.9 : 0.4)
+            }
             .opacity(isAvailable ? 1 : 0.7)
         }
         .buttonStyle(RedPulseButtonStyle(cornerRadius: 18))
@@ -541,6 +547,7 @@ private struct FreeFirePatchView: View {
     @State private var isLoading = true
     @State private var loadError: String?
     @State private var isGameAvailable: Bool
+    @ObservedObject private var feedbackCenter = AuraPatchFeedbackCenter.shared
     @Namespace private var patchTabNamespace
 
     init(game: FreeFireGame) {
@@ -721,6 +728,7 @@ private struct FreeFirePatchView: View {
                     }
 
                     if game != .capCut {
+                        patchConsoleHeader
                         HStack(spacing: 6) {
                             patchTab(index: 0, titleKey: "freefire.aim_selection", systemImage: "scope")
                             patchTab(index: 1, titleKey: "freefire.holograms", systemImage: "location.fill")
@@ -776,10 +784,16 @@ private struct FreeFirePatchView: View {
                                     .buttonStyle(RedPulseButtonStyle(cornerRadius: 15))
                                     .disabled(store.isBusy || !isGameAvailable)
                                 } else {
-                                    PatchToggleCard(title: aimDisplayName(for: item), systemImage: "scope", isOn: Binding(
-                                        get: { store.isApplied(item) },
-                                        set: { setPatchEnabled($0, for: item, group: aimToggleGroup) }
-                                    ), disabled: store.isBusy || !isGameAvailable)
+                                    PatchToggleCard(
+                                        title: aimDisplayName(for: item),
+                                        systemImage: "scope",
+                                        code: String(format: "AIM-%02d", (aimItems.firstIndex(where: { $0.id == item.id }) ?? 0) + 1),
+                                        isOn: Binding(
+                                            get: { store.isApplied(item) },
+                                            set: { setPatchEnabled($0, for: item, group: aimToggleGroup) }
+                                        ),
+                                        disabled: store.isBusy || !isGameAvailable
+                                    )
                                 }
                             }
                         }
@@ -806,21 +820,59 @@ private struct FreeFirePatchView: View {
                               let url = URL(string: "\(game.scheme)://") else { return }
                         openURL(url)
                     } label: {
-                        Label(
-                            isGameAvailable ? language.text(game.openGameKey) : language.text("dashboard.unavailable"),
-                            systemImage: isGameAvailable ? "gamecontroller.fill" : "gamecontroller"
-                        )
-                        .font(.headline)
+                        HStack(spacing: 10) {
+                            Image(systemName: isGameAvailable ? "gamecontroller.fill" : "gamecontroller")
+                                .font(.system(size: 16, weight: .bold))
+                            Text((isGameAvailable ? language.text(game.openGameKey) : language.text("dashboard.unavailable")).uppercased())
+                                .font(.system(size: 13, weight: .heavy, design: .monospaced))
+                                .tracking(1.5)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.65)
+                            Spacer(minLength: 0)
+                            Image(systemName: isGameAvailable ? "bolt.fill" : "slash.circle.fill")
+                                .font(.system(size: 14, weight: .bold))
+                                .opacity(isGameAvailable ? 1 : 0.4)
+                        }
                         .foregroundStyle(.white)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 16)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
+                        .background {
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(
+                                    LinearGradient(
+                                        colors: isGameAvailable
+                                            ? [AppTheme.accentDeep, AppTheme.accent, AppTheme.auraCyan.opacity(0.85)]
+                                            : [Color(uiColor: .systemGray5), Color(uiColor: .systemGray4)],
+                                        startPoint: .leading,
+                                        endPoint: .trailing
+                                    )
+                                )
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .fill(
+                                            LinearGradient(
+                                                colors: [Color.white.opacity(0.22), .clear],
+                                                startPoint: .top,
+                                                endPoint: .bottom
+                                            )
+                                        )
+                                }
+                        }
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .strokeBorder(AppTheme.accentSoft.opacity(isGameAvailable ? 0.85 : 0.2), lineWidth: 1)
+                        }
+                        .overlay {
+                            if isGameAvailable {
+                                AuraLightningBorder(cornerRadius: 14, lineWidth: 1.2, amplitude: 3, intensity: 1)
+                            }
+                        }
+                        .shadow(color: AppTheme.accent.opacity(isGameAvailable ? 0.55 : 0), radius: 16, y: 4)
                     }
                     .disabled(!isGameAvailable)
-                    .background(
-                        isGameAvailable ? AppTheme.accent : Color(uiColor: .systemGray4),
-                        in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    )
-                    .buttonStyle(RedPulseButtonStyle(cornerRadius: 12))
+                    .buttonStyle(RedPulseButtonStyle(cornerRadius: 14))
+                    .padding(.top, 4)
                 }
             }
             .padding(16)
@@ -839,9 +891,11 @@ private struct FreeFirePatchView: View {
             await loadPatchLibrary()
         }
         .overlay {
-            if store.isBusy {
-                PatchActivityOverlay()
-            }
+            PatchActivityOverlay(
+                busy: store.isBusy,
+                feedback: feedbackCenter.feedback,
+                onDismiss: { feedbackCenter.clear() }
+            )
         }
         .overlay {
             if let alert = store.alert {
@@ -852,6 +906,95 @@ private struct FreeFirePatchView: View {
                 .zIndex(10)
             }
         }
+    }
+
+    private var patchConsoleHeader: some View {
+        let moduleCount = aimItems.count + locationItems.count + skinItems.count
+        let label: String = {
+            switch selectedSegment {
+            case 1: return language.text("freefire.holograms")
+            case 2: return language.text("freefire.mod_skin")
+            default: return language.text("freefire.aim_selection")
+            }
+        }()
+        let symbol = selectedSegment == 1 ? "location.fill" : (selectedSegment == 2 ? "paintbrush.fill" : "scope")
+        let device = game == .max ? "FF MAX" : (game == .regular ? "FF MOBILE" : "CAPCUT")
+        return HStack(spacing: 10) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(AppTheme.accent.opacity(0.16))
+                Image(systemName: symbol)
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(AppTheme.accent)
+            }
+            .frame(width: 28, height: 28)
+            .overlay {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(AppTheme.accent.opacity(0.45), lineWidth: 0.7)
+            }
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(label.uppercased()) // LOADOUT")
+                    .font(.system(size: 10, weight: .heavy, design: .monospaced))
+                    .tracking(1.5)
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.55)
+                Text("\(moduleCount) MODULES // \(device)")
+                    .font(AppTheme.monoFontSmall)
+                    .tracking(1.1)
+                    .foregroundStyle(AppTheme.accentSoft.opacity(0.72))
+            }
+
+            Spacer(minLength: 0)
+
+            HStack(spacing: 4) {
+                Circle()
+                    .fill(isGameAvailable ? AppTheme.auraCyan : Color.orange)
+                    .frame(width: 4, height: 4)
+                Text(isGameAvailable ? "LINKED" : "OFFLINE")
+                    .font(AppTheme.monoFontSmall)
+                    .tracking(1.0)
+                    .foregroundStyle(.white.opacity(0.78))
+            }
+            .padding(.horizontal, 7)
+            .padding(.vertical, 4)
+            .background { Capsule().strokeBorder(AppTheme.accent.opacity(0.50), lineWidth: 0.7) }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Color.black.opacity(0.88))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [AppTheme.accent.opacity(0.20), AppTheme.accentDeep.opacity(0.22), Color.clear],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                }
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(AppTheme.accent.opacity(0.50), lineWidth: 0.9)
+        }
+        .overlay {
+            AuraCornerBrackets(length: 11)
+                .padding(4)
+        }
+        .overlay(alignment: .bottom) {
+            AuraScanLine()
+                .frame(height: 1)
+                .padding(.horizontal, 12)
+                .padding(.bottom, 1)
+        }
+        .overlay {
+            AuraLightningBorder(cornerRadius: 14, intensity: 0.85)
+        }
+        .shadow(color: AppTheme.accent.opacity(0.25), radius: 10)
     }
 
     private func patchTab(index: Int, titleKey: String, systemImage: String) -> some View {
@@ -1028,6 +1171,7 @@ private struct LockedAimPatchCard: View {
 private struct PatchToggleCard: View {
     let title: String
     let systemImage: String
+    var code: String? = nil
     @Binding var isOn: Bool
     var disabled = false
 
@@ -1040,11 +1184,7 @@ private struct PatchToggleCard: View {
             withAnimation(.spring(response: 0.30, dampingFraction: 0.76)) {
                 isOn = next
             }
-            AuraToastCenter.shared.show(
-                title: title,
-                detail: next ? "OPCIÓN ACTIVADA" : "OPCIÓN RESTAURADA",
-                isOn: next
-            )
+            AuraPatchFeedbackCenter.shared.show(title: title, isOn: next)
         } label: {
             HStack(spacing: 12) {
                 ZStack {
@@ -1062,11 +1202,13 @@ private struct PatchToggleCard: View {
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title)
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .font(.system(size: 14, weight: .heavy, design: .monospaced))
+                        .tracking(0.6)
+                        .textCase(.uppercase)
                         .foregroundStyle(.white)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.72)
-                    Text(isOn ? "PROTOCOL // ACTIVE" : "PROTOCOL // IDLE")
+                        .minimumScaleFactor(0.62)
+                    Text(((code.map { $0 + " · " } ?? "") + (isOn ? "PROTOCOL // ACTIVE" : "PROTOCOL // IDLE")).uppercased())
                         .font(AppTheme.monoFontSmall)
                         .tracking(1.2)
                         .foregroundStyle(isOn ? AppTheme.auraCyan : .white.opacity(0.34))
@@ -1129,6 +1271,13 @@ private struct PatchToggleCard: View {
                         .padding(.horizontal, 12)
                 }
             }
+            .overlay {
+                AuraLightningBorder(
+                    cornerRadius: 15,
+                    lineWidth: isOn ? 1.2 : 0.9,
+                    intensity: isOn ? 1 : 0.5
+                )
+            }
             .shadow(
                 color: AppTheme.accent.opacity(isOn ? (isPulsing ? 0.62 : 0.30) : 0.08),
                 radius: isOn ? (isPulsing ? 16 : 9) : 4
@@ -1181,58 +1330,259 @@ private struct FreeFireArtwork: View {
     }
 }
 
+// MARK: - Patch feedback
+
+struct AuraPatchFeedback: Identifiable, Equatable {
+    let id = UUID()
+    let title: String
+    let isOn: Bool
+}
+
+@MainActor
+final class AuraPatchFeedbackCenter: ObservableObject {
+    static let shared = AuraPatchFeedbackCenter()
+
+    @Published private(set) var feedback: AuraPatchFeedback?
+
+    func show(title: String, isOn: Bool) {
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
+            feedback = AuraPatchFeedback(title: title, isOn: isOn)
+        }
+    }
+
+    func clear() {
+        withAnimation(.easeOut(duration: 0.24)) {
+            feedback = nil
+        }
+    }
+}
+
 // MARK: - PatchActivityOverlay
 
-/// Floating loader shown in the middle of the screen while a patch is being
-/// applied or restored. Text-free so it works the same for every patch.
+/// Loader shown while a patch is applied or restored. When the work ends the
+/// result message appears under the loader for an activation and floats in the
+/// middle of the screen for a restore.
 struct PatchActivityOverlay: View {
-    @State private var isSpinning = false
-    @State private var isPulsing = false
+    let busy: Bool
+    let feedback: AuraPatchFeedback?
+    let onDismiss: () -> Void
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.18)
-                .ignoresSafeArea()
+            if busy || feedback != nil {
+                Color.black.opacity(busy ? 0.42 : 0.26)
+                    .ignoresSafeArea()
+                    .transition(.opacity)
 
-            ZStack {
-                Circle()
-                    .stroke(AppTheme.accent.opacity(0.18), lineWidth: 4)
-                    .frame(width: 76, height: 76)
+                if busy {
+                    VStack(spacing: 15) {
+                        AuraActivityRing(completed: false)
+                        Text("SINCRONIZANDO PROTOCOLO…")
+                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .tracking(2)
+                            .foregroundStyle(AppTheme.accentSoft.opacity(0.88))
+                    }
+                    .transition(.opacity)
+                } else if let feedback {
+                    if feedback.isOn {
+                        VStack(spacing: 14) {
+                            AuraActivityRing(completed: true)
+                            AuraPatchResultCard(feedback: feedback)
+                        }
+                        .padding(.horizontal, 24)
+                        .transition(.opacity)
+                    } else {
+                        AuraPatchResultCard(feedback: feedback)
+                            .padding(.horizontal, 24)
+                            .transition(
+                                .asymmetric(
+                                    insertion: .scale(scale: 0.9).combined(with: .opacity),
+                                    removal: .opacity
+                                )
+                            )
+                    }
+                }
+            }
+        }
+        .animation(.easeInOut(duration: 0.22), value: busy)
+        .animation(.spring(response: 0.38, dampingFraction: 0.85), value: feedback)
+        .allowsHitTesting(busy)
+        .task(id: dismissKey) {
+            guard !busy, feedback != nil else { return }
+            try? await Task.sleep(nanoseconds: 2_600_000_000)
+            guard !Task.isCancelled else { return }
+            onDismiss()
+        }
+    }
 
-                Circle()
-                    .trim(from: 0, to: 0.30)
-                    .stroke(
-                        AngularGradient(
-                            colors: [AppTheme.accent, AppTheme.accentSoft, AppTheme.accent.opacity(0.15)],
-                            center: .center
-                        ),
-                        style: StrokeStyle(lineWidth: 4.2, lineCap: .round)
-                    )
-                    .frame(width: 76, height: 76)
-                    .rotationEffect(.degrees(isSpinning ? 360 : 0))
+    private var dismissKey: String {
+        "\(busy)-\(feedback?.id.uuidString ?? "-")"
+    }
+}
 
+/// Realistic multi-layer activity ring used by the patch loader.
+struct AuraActivityRing: View {
+    var completed: Bool = false
+    @State private var spin = false
+    @State private var counterSpin = false
+    @State private var pulse = false
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(AppTheme.accent.opacity(0.18))
+                .frame(width: 104, height: 104)
+                .blur(radius: 18)
+
+            Circle()
+                .strokeBorder(AppTheme.accent.opacity(0.16), lineWidth: 1)
+                .frame(width: 104, height: 104)
+
+            Circle()
+                .stroke(
+                    AppTheme.accent.opacity(0.34),
+                    style: StrokeStyle(lineWidth: 1.4, lineCap: .round, dash: [2, 6])
+                )
+                .frame(width: 92, height: 92)
+                .rotationEffect(.degrees(spin ? 360 : 0))
+
+            Circle()
+                .trim(from: 0.02, to: 0.62)
+                .stroke(
+                    AngularGradient(
+                        colors: [AppTheme.accent, AppTheme.accentSoft, AppTheme.accent.opacity(0.10)],
+                        center: .center
+                    ),
+                    style: StrokeStyle(lineWidth: 3.6, lineCap: .round)
+                )
+                .frame(width: 80, height: 80)
+                .rotationEffect(.degrees(spin ? 360 : 0))
+
+            Circle()
+                .trim(from: 0.10, to: 0.34)
+                .stroke(AppTheme.auraCyan.opacity(0.75), style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
+                .frame(width: 64, height: 64)
+                .rotationEffect(.degrees(counterSpin ? -360 : 0))
+
+            if completed {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 23, weight: .black))
+                    .foregroundStyle(AppTheme.auraCyan)
+                    .shadow(color: AppTheme.auraCyan.opacity(0.9), radius: 12)
+                    .scaleEffect(pulse ? 1.06 : 0.94)
+            } else {
                 Circle()
                     .fill(AppTheme.accent)
-                    .frame(width: 11, height: 11)
-                    .blur(radius: 1.2)
-                    .opacity(isPulsing ? 1 : 0.35)
-                    .scaleEffect(isPulsing ? 1.15 : 0.8)
-                    .shadow(color: AppTheme.accent, radius: isPulsing ? 16 : 5)
+                    .frame(width: 10, height: 10)
+                    .blur(radius: 1)
+                    .scaleEffect(pulse ? 1.25 : 0.8)
+                    .opacity(pulse ? 1 : 0.4)
+                    .shadow(color: AppTheme.accent, radius: pulse ? 18 : 6)
             }
-            .shadow(color: AppTheme.accent.opacity(0.65), radius: 22)
-            .frame(width: 120, height: 120)
-            .background(Color.clear)
+
+            ForEach(0..<12, id: \.self) { index in
+                Capsule()
+                    .fill(AppTheme.accent.opacity(0.18 + 0.10 * Double(index % 3)))
+                    .frame(width: 1, height: 4)
+                    .offset(y: -56)
+                    .rotationEffect(.degrees(Double(index) * 30 + (spin ? 360 : 0)))
+            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .allowsHitTesting(true)
-        .transition(.opacity)
+        .frame(width: 126, height: 126)
+        .overlay {
+            AuraLightningBorder(
+                cornerRadius: 63,
+                lineWidth: 0.8,
+                amplitude: 1.6,
+                intensity: completed ? 0.75 : 0.45
+            )
+        }
+        .shadow(color: AppTheme.accent.opacity(0.55), radius: 24)
         .onAppear {
-            withAnimation(.linear(duration: 0.95).repeatForever(autoreverses: false)) {
-                isSpinning = true
+            withAnimation(.linear(duration: 1.1).repeatForever(autoreverses: false)) {
+                spin = true
             }
-            withAnimation(.easeInOut(duration: 0.85).repeatForever(autoreverses: true)) {
-                isPulsing = true
+            withAnimation(.linear(duration: 1.7).repeatForever(autoreverses: false)) {
+                counterSpin = true
+            }
+            withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) {
+                pulse = true
             }
         }
+    }
+}
+
+/// Hacker-style result badge shown after a patch is applied or restored.
+struct AuraPatchResultCard: View {
+    let feedback: AuraPatchFeedback
+
+    var body: some View {
+        VStack(spacing: 9) {
+            HStack(spacing: 7) {
+                Image(systemName: feedback.isOn ? "bolt.fill" : "arrow.uturn.backward.circle.fill")
+                    .font(.system(size: 10, weight: .bold))
+                Text((feedback.isOn ? "OPCIÓN ACTIVADA" : "OPCIÓN RESTAURADA").uppercased())
+                    .font(.system(size: 9, weight: .heavy, design: .monospaced))
+                    .tracking(1.8)
+            }
+            .foregroundStyle(feedback.isOn ? AppTheme.auraCyan : AppTheme.accentSoft)
+
+            Text(feedback.title.uppercased())
+                .font(.system(size: 15, weight: .heavy, design: .monospaced))
+                .tracking(0.9)
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(0.62)
+
+            HStack(spacing: 5) {
+                Circle()
+                    .fill(feedback.isOn ? AppTheme.auraCyan : AppTheme.accentSoft)
+                    .frame(width: 4, height: 4)
+                Text(feedback.isOn ? "PROTOCOLO BLOQUEADO" : "PROTOCOLO RESTAURADO")
+                    .font(.system(size: 8, weight: .bold, design: .monospaced))
+                    .tracking(1.2)
+                    .foregroundStyle(.white.opacity(0.45))
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 13)
+        .frame(maxWidth: 300)
+        .background {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Color.black.opacity(0.94))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [
+                                    AppTheme.accent.opacity(0.30),
+                                    AppTheme.accentDeep.opacity(0.28),
+                                    Color.clear
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                }
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(AppTheme.accent.opacity(0.60), lineWidth: 0.9)
+        }
+        .overlay {
+            AuraCornerBrackets(length: 12)
+                .padding(5)
+        }
+        .overlay(alignment: .bottom) {
+            AuraScanLine()
+                .frame(height: 1)
+                .padding(.horizontal, 14)
+                .padding(.bottom, 2)
+        }
+        .overlay {
+            AuraLightningBorder(cornerRadius: 16, lineWidth: 1.1, intensity: 0.95)
+        }
+        .shadow(color: AppTheme.accent.opacity(0.55), radius: 20)
     }
 }
