@@ -19,12 +19,11 @@ jobs:
           cat .aura/patch_aa .aura/patch_ab .aura/patch_ac > /tmp/ui.patch
           git apply --check --verbose /tmp/ui.patch
           git apply --verbose /tmp/ui.patch
-          if [ -f .aura/logo.b64 ]; then
-            base64 -d .aura/logo.b64 > ThreeOneOSFive/Assets.xcassets/BrandSamurai.imageset/BrandSamurai.jpg
-            rm -f ThreeOneOSFive/Assets.xcassets/BrandSamurai.imageset/BrandSamurai.png
-            printf '{\n  "images" : [\n    {\n      "filename" : "BrandSamurai.jpg",\n      "idiom" : "universal"\n    }\n  ],\n  "info" : {\n    "author" : "xcode",\n    "version" : 1\n  }\n}\n' > ThreeOneOSFive/Assets.xcassets/BrandSamurai.imageset/Contents.json
-          fi
+          cat .aura/logo_1 .aura/logo_2 | base64 -d > ThreeOneOSFive/Assets.xcassets/BrandSamurai.imageset/BrandSamurai.jpg
+          rm -f ThreeOneOSFive/Assets.xcassets/BrandSamurai.imageset/BrandSamurai.png
+          printf '{\n  "images" : [\n    {\n      "filename" : "BrandSamurai.jpg",\n      "idiom" : "universal"\n    }\n  ],\n  "info" : {\n    "author" : "xcode",\n    "version" : 1\n  }\n}\n' > ThreeOneOSFive/Assets.xcassets/BrandSamurai.imageset/Contents.json
           wc -c ThreeOneOSFive/views/DesignSystem.swift ThreeOneOSFive/ContentView.swift
+          file ThreeOneOSFive/Assets.xcassets/BrandSamurai.imageset/BrandSamurai.jpg
 
       - name: Commit applied sources
         continue-on-error: true
