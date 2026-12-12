@@ -1,0 +1,212 @@
++    @State private var spin = false
++    @State private var counterSpin = false
++    @State private var pulse = false
+ 
++    var body: some View {
++        ZStack {
++            Circle()
++                .fill(AppTheme.accent.opacity(0.18))
++                .frame(width: 104, height: 104)
++                .blur(radius: 18)
++
++            Circle()
++                .strokeBorder(AppTheme.accent.opacity(0.16), lineWidth: 1)
++                .frame(width: 104, height: 104)
++
++            Circle()
++                .stroke(
++                    AppTheme.accent.opacity(0.34),
++                    style: StrokeStyle(lineWidth: 1.4, lineCap: .round, dash: [2, 6])
++                )
++                .frame(width: 92, height: 92)
++                .rotationEffect(.degrees(spin ? 360 : 0))
++
++            Circle()
++                .trim(from: 0.02, to: 0.62)
++                .stroke(
++                    AngularGradient(
++                        colors: [AppTheme.accent, AppTheme.accentSoft, AppTheme.accent.opacity(0.10)],
++                        center: .center
++                    ),
++                    style: StrokeStyle(lineWidth: 3.6, lineCap: .round)
++                )
++                .frame(width: 80, height: 80)
++                .rotationEffect(.degrees(spin ? 360 : 0))
++
++            Circle()
++                .trim(from: 0.10, to: 0.34)
++                .stroke(AppTheme.auraCyan.opacity(0.75), style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
++                .frame(width: 64, height: 64)
++                .rotationEffect(.degrees(counterSpin ? -360 : 0))
++
++            if completed {
++                Image(systemName: "checkmark")
++                    .font(.system(size: 23, weight: .black))
++                    .foregroundStyle(AppTheme.auraCyan)
++                    .shadow(color: AppTheme.auraCyan.opacity(0.9), radius: 12)
++                    .scaleEffect(pulse ? 1.06 : 0.94)
++            } else {
+                 Circle()
+                     .fill(AppTheme.accent)
+-                    .frame(width: 11, height: 11)
+-                    .blur(radius: 1.2)
+-                    .opacity(isPulsing ? 1 : 0.35)
+-                    .scaleEffect(isPulsing ? 1.15 : 0.8)
+-                    .shadow(color: AppTheme.accent, radius: isPulsing ? 16 : 5)
+-            }
+-            .shadow(color: AppTheme.accent.opacity(0.65), radius: 22)
+-            .frame(width: 120, height: 120)
+-            .background(Color.clear)
+-        }
+-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+-        .allowsHitTesting(true)
+-        .transition(.opacity)
++                    .frame(width: 10, height: 10)
++                    .blur(radius: 1)
++                    .scaleEffect(pulse ? 1.25 : 0.8)
++                    .opacity(pulse ? 1 : 0.4)
++                    .shadow(color: AppTheme.accent, radius: pulse ? 18 : 6)
++            }
++
++            ForEach(0..<12, id: \.self) { index in
++                Capsule()
++                    .fill(AppTheme.accent.opacity(0.18 + 0.10 * Double(index % 3)))
++                    .frame(width: 1, height: 4)
++                    .offset(y: -56)
++                    .rotationEffect(.degrees(Double(index) * 30 + (spin ? 360 : 0)))
++            }
++        }
++        .frame(width: 126, height: 126)
++        .overlay {
++            AuraLightningBorder(
++                cornerRadius: 63,
++                lineWidth: 0.8,
++                amplitude: 1.6,
++                intensity: completed ? 0.75 : 0.45
++            )
++        }
++        .shadow(color: AppTheme.accent.opacity(0.55), radius: 24)
+         .onAppear {
+-            withAnimation(.linear(duration: 0.95).repeatForever(autoreverses: false)) {
+-                isSpinning = true
++            withAnimation(.linear(duration: 1.1).repeatForever(autoreverses: false)) {
++                spin = true
+             }
+-            withAnimation(.easeInOut(duration: 0.85).repeatForever(autoreverses: true)) {
+-                isPulsing = true
++            withAnimation(.linear(duration: 1.7).repeatForever(autoreverses: false)) {
++                counterSpin = true
++            }
++            withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) {
++                pulse = true
++            }
++        }
++    }
++}
++
++/// Hacker-style result badge shown after a patch is applied or restored.
++struct AuraPatchResultCard: View {
++    let feedback: AuraPatchFeedback
++
++    var body: some View {
++        VStack(spacing: 9) {
++            HStack(spacing: 7) {
++                Image(systemName: feedback.isOn ? "bolt.fill" : "arrow.uturn.backward.circle.fill")
++                    .font(.system(size: 10, weight: .bold))
++                Text((feedback.isOn ? "OPCIÓN ACTIVADA" : "OPCIÓN RESTAURADA").uppercased())
++                    .font(.system(size: 9, weight: .heavy, design: .monospaced))
++                    .tracking(1.8)
++            }
++            .foregroundStyle(feedback.isOn ? AppTheme.auraCyan : AppTheme.accentSoft)
++
++            Text(feedback.title.uppercased())
++                .font(.system(size: 15, weight: .heavy, design: .monospaced))
++                .tracking(0.9)
++                .foregroundStyle(.white)
++                .multilineTextAlignment(.center)
++                .lineLimit(2)
++                .minimumScaleFactor(0.62)
++
++            HStack(spacing: 5) {
++                Circle()
++                    .fill(feedback.isOn ? AppTheme.auraCyan : AppTheme.accentSoft)
++                    .frame(width: 4, height: 4)
++                Text(feedback.isOn ? "PROTOCOLO BLOQUEADO" : "PROTOCOLO RESTAURADO")
++                    .font(.system(size: 8, weight: .bold, design: .monospaced))
++                    .tracking(1.2)
++                    .foregroundStyle(.white.opacity(0.45))
+             }
+         }
++        .padding(.horizontal, 16)
++        .padding(.vertical, 13)
++        .frame(maxWidth: 300)
++        .background {
++            RoundedRectangle(cornerRadius: 16, style: .continuous)
++                .fill(Color.black.opacity(0.94))
++                .overlay {
++                    RoundedRectangle(cornerRadius: 16, style: .continuous)
++                        .fill(
++                            LinearGradient(
++                                colors: [
++                                    AppTheme.accent.opacity(0.30),
++                                    AppTheme.accentDeep.opacity(0.28),
++                                    Color.clear
++                                ],
++                                startPoint: .topLeading,
++                                endPoint: .bottomTrailing
++                            )
++                        )
++                }
++        }
++        .overlay {
++            RoundedRectangle(cornerRadius: 16, style: .continuous)
++                .strokeBorder(AppTheme.accent.opacity(0.60), lineWidth: 0.9)
++        }
++        .overlay {
++            AuraCornerBrackets(length: 12)
++                .padding(5)
++        }
++        .overlay(alignment: .bottom) {
++            AuraScanLine()
++                .frame(height: 1)
++                .padding(.horizontal, 14)
++                .padding(.bottom, 2)
++        }
++        .overlay {
++            AuraLightningBorder(cornerRadius: 16, lineWidth: 1.1, intensity: 0.95)
++        }
++        .shadow(color: AppTheme.accent.opacity(0.55), radius: 20)
+     }
+ }
+--- a/ThreeOneOSFive/views/SettingsView.swift
++++ b/ThreeOneOSFive/views/SettingsView.swift
+@@ -12,7 +12,7 @@
+     @EnvironmentObject private var appState: AppState
+     @EnvironmentObject private var license: LicenseAuthState
+     @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.english.rawValue
+-    @State private var isLicenseExpanded = false
++    @State private var isLicenseExpanded = true
+     @State private var isLicenseTierVisible = true
+     @State private var isPairingReady = false
+     @State private var isPairingExpanded = false
+@@ -44,7 +44,7 @@
+                             HStack(spacing: 10) {
+                                 AppRowIcon(
+                                     systemName: license.isAuthorized ? "checkmark.seal.fill" : "xmark.seal.fill",
+-                                    tint: license.isAuthorized ? .red : .orange
++                                    tint: license.isAuthorized ? AppTheme.accent : .orange
+                                 )
+                                 VStack(alignment: .leading, spacing: 3) {
+                                     Text(language.text("settings.license_status"))
+--- a/ThreeOneOSFive/es.lproj/Localizable.strings
++++ b/ThreeOneOSFive/es.lproj/Localizable.strings
+@@ -185,7 +185,8 @@
+ "dashboard.app_missing_message" = "Instala la app en este dispositivo para abrir sus parches.";
+ 
+ "license.login.title" = "Activar licencia";
+-"license.login.description" = "Pega la clave de licencia de KeyAuth para continuar.";
++"license.login.description" = "Pega la Clave de Licencia del External para continuar.";
++"settings.supported" = "Compatible";
+ "license.login.placeholder" = "Clave de licencia";
+ "license.login.paste" = "Pegar clave del portapapeles";
+ "license.login.activate" = "Validar licencia";
