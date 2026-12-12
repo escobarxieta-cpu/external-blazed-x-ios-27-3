@@ -16,6 +16,8 @@ jobs:
       - name: Apply Aura UI patch
         run: |
           set -e
+          git config user.name "aura-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           cat .aura/patch_aa .aura/patch_ab .aura/patch_ac > /tmp/ui.patch
           if git apply --check /tmp/ui.patch 2>/dev/null; then
             git apply /tmp/ui.patch
@@ -23,19 +25,22 @@ jobs:
           else
             echo "ui patch already applied"
           fi
-          if git apply --check .aura/patch_ad 2>/dev/null; then
-            git apply .aura/patch_ad
-            echo "fix patch applied"
-          else
-            echo "fix patch already applied"
-          fi
+          for part in .aura/patch_ad .aura/patch_ae; do
+            if git apply --check "$part" 2>/dev/null; then
+              git apply "$part"
+              echo "$part applied"
+            else
+              echo "$part already applied"
+            fi
+          done
           if [ ! -f ThreeOneOSFive/Assets.xcassets/BrandSamurai.imageset/BrandSamurai.jpg ]; then
             cat .aura/logo_1 .aura/logo_2 | base64 -d > ThreeOneOSFive/Assets.xcassets/BrandSamurai.imageset/BrandSamurai.jpg
           fi
           rm -f ThreeOneOSFive/Assets.xcassets/BrandSamurai.imageset/BrandSamurai.png
           printf '{\n  "images" : [\n    {\n      "filename" : "BrandSamurai.jpg",\n      "idiom" : "universal"\n    }\n  ],\n  "info" : {\n    "author" : "xcode",\n    "version" : 1\n  }\n}\n' > ThreeOneOSFive/Assets.xcassets/BrandSamurai.imageset/Contents.json
+          rm -f build-error.log
+          git rm -q --cached build-error.log 2>/dev/null || true
           wc -c ThreeOneOSFive/views/DesignSystem.swift ThreeOneOSFive/ContentView.swift
-          grep -c "AuraLightningBorder" ThreeOneOSFive/views/DesignSystem.swift
 
       - name: Build for iOS device (unsigned)
         run: |
@@ -51,8 +56,6 @@ jobs:
           status=$?
           if [ $status -ne 0 ]; then
             grep -E "error:" /tmp/build.log | sort -u | head -60 > build-error.log || true
-            git config user.name "aura-bot"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add -f build-error.log
             git commit -m "chore: capture build errors" || true
             git push origin HEAD:main || true
