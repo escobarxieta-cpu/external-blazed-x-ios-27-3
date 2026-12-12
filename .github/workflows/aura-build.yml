@@ -19,8 +19,7 @@ jobs:
           git config user.name "aura-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           cat .aura/patch_aa .aura/patch_ab .aura/patch_ac > /tmp/ui.patch
-          git apply --check /tmp/ui.patch && git apply /tmp/ui.patch && echo "ui applied"
-          for part in .aura/patch_ad .aura/patch_ae; do
+          for part in /tmp/ui.patch .aura/patch_ad .aura/patch_ae .aura/patch_af; do
             if git apply --check "$part" 2>/dev/null; then
               git apply "$part"
               echo "$part applied"
@@ -39,9 +38,7 @@ jobs:
           git add -A ThreeOneOSFive
           git commit -m "feat(ui): aura v2 lightning borders, new logo, patch feedback" || echo "nothing to commit"
           git pull --rebase --autostash origin main || true
-          git push origin HEAD:main || git push origin HEAD:main || true
-          git rev-parse HEAD
-          git rev-parse HEAD:ThreeOneOSFive/views/PatchProjectsView.swift
+          git push origin HEAD:main || true
 
       - name: Build for iOS device (unsigned)
         run: |
@@ -60,10 +57,6 @@ jobs:
               echo "head: $(git rev-parse HEAD)"
               echo "--- errors"
               grep -E "error:" /tmp/build.log | sort -u | head -60
-              echo "--- context PatchProjectsView 330-350"
-              sed -n '330,350p' ThreeOneOSFive/views/PatchProjectsView.swift
-              echo "--- ruleSummaryRow present: $(grep -c ruleSummaryRow ThreeOneOSFive/views/PatchProjectsView.swift)"
-              echo "--- aim code present: $(grep -c AIM-%02d ThreeOneOSFive/ContentView.swift)"
             } > build-error.log 2>&1
             git add -f build-error.log
             git commit -m "chore: capture build errors" || true
