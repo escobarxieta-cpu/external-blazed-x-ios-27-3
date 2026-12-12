@@ -1,0 +1,36 @@
+--- a/ThreeOneOSFive/views/PatchProjectsView.swift
++++ b/ThreeOneOSFive/views/PatchProjectsView.swift
+@@ -336,14 +336,7 @@
+                             Button {
+                                 editingRule = rule
+                             } label: {
+-                                HStack(spacing: 10) {
+-                                    ruleSummary(rule)
+-                                    Spacer(minLength: 8)
+-                                    Image(systemName: "chevron.right")
+-                                        .font(.caption.weight(.semibold))
+-                                        .foregroundStyle(.tertiary)
+-                                }
+-                                .contentShape(Rectangle())
++                                ruleSummaryRow(rule)
+                             }
+                             .buttonStyle(.plain)
+                             .accessibilityHint(language.text("patch.edit_rule_hint"))
+@@ -458,6 +451,17 @@
+         }
+     }
+ 
++    private func ruleSummaryRow(_ rule: PatchRule) -> some View {
++        HStack(spacing: 10) {
++            ruleSummary(rule)
++            Spacer(minLength: 8)
++            Image(systemName: "chevron.right")
++                .font(.caption.weight(.semibold))
++                .foregroundStyle(.tertiary)
++        }
++        .contentShape(Rectangle())
++    }
++
+     private func actionLabel(_ key: String, systemImage: String) -> some View {
+         Label(language.text(key), systemImage: systemImage)
+             .frame(maxWidth: .infinity, alignment: .leading)
