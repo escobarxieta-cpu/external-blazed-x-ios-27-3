@@ -1,0 +1,300 @@
++                        }
++                        .overlay {
++                            if isGameAvailable {
++                                AuraLightningBorder(cornerRadius: 14, lineWidth: 1.2, amplitude: 3, intensity: 1)
++                            }
++                        }
++                        .shadow(color: AppTheme.accent.opacity(isGameAvailable ? 0.55 : 0), radius: 16, y: 4)
+                     }
+                     .disabled(!isGameAvailable)
+-                    .background(
+-                        isGameAvailable ? AppTheme.accent : Color(uiColor: .systemGray4),
+-                        in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+-                    )
+-                    .buttonStyle(RedPulseButtonStyle(cornerRadius: 12))
++                    .buttonStyle(RedPulseButtonStyle(cornerRadius: 14))
++                    .padding(.top, 4)
+                 }
+             }
+             .padding(16)
+@@ -839,9 +891,11 @@
+             await loadPatchLibrary()
+         }
+         .overlay {
+-            if store.isBusy {
+-                PatchActivityOverlay()
+-            }
++            PatchActivityOverlay(
++                busy: store.isBusy,
++                feedback: feedbackCenter.feedback,
++                onDismiss: { feedbackCenter.clear() }
++            )
+         }
+         .overlay {
+             if let alert = store.alert {
+@@ -854,6 +908,95 @@
+         }
+     }
+ 
++    private var patchConsoleHeader: some View {
++        let moduleCount = aimItems.count + locationItems.count + skinItems.count
++        let label: String = {
++            switch selectedSegment {
++            case 1: return language.text("freefire.holograms")
++            case 2: return language.text("freefire.mod_skin")
++            default: return language.text("freefire.aim_selection")
++            }
++        }()
++        let symbol = selectedSegment == 1 ? "location.fill" : (selectedSegment == 2 ? "paintbrush.fill" : "scope")
++        let device = game == .max ? "FF MAX" : (game == .regular ? "FF MOBILE" : "CAPCUT")
++        return HStack(spacing: 10) {
++            ZStack {
++                RoundedRectangle(cornerRadius: 8, style: .continuous)
++                    .fill(AppTheme.accent.opacity(0.16))
++                Image(systemName: symbol)
++                    .font(.system(size: 12, weight: .bold))
++                    .foregroundStyle(AppTheme.accent)
++            }
++            .frame(width: 28, height: 28)
++            .overlay {
++                RoundedRectangle(cornerRadius: 8, style: .continuous)
++                    .strokeBorder(AppTheme.accent.opacity(0.45), lineWidth: 0.7)
++            }
++
++            VStack(alignment: .leading, spacing: 2) {
++                Text("\(label.uppercased()) // LOADOUT")
++                    .font(.system(size: 10, weight: .heavy, design: .monospaced))
++                    .tracking(1.5)
++                    .foregroundStyle(.white)
++                    .lineLimit(1)
++                    .minimumScaleFactor(0.55)
++                Text("\(moduleCount) MODULES // \(device)")
++                    .font(AppTheme.monoFontSmall)
++                    .tracking(1.1)
++                    .foregroundStyle(AppTheme.accentSoft.opacity(0.72))
++            }
++
++            Spacer(minLength: 0)
++
++            HStack(spacing: 4) {
++                Circle()
++                    .fill(isGameAvailable ? AppTheme.auraCyan : Color.orange)
++                    .frame(width: 4, height: 4)
++                Text(isGameAvailable ? "LINKED" : "OFFLINE")
++                    .font(AppTheme.monoFontSmall)
++                    .tracking(1.0)
++                    .foregroundStyle(.white.opacity(0.78))
++            }
++            .padding(.horizontal, 7)
++            .padding(.vertical, 4)
++            .background { Capsule().strokeBorder(AppTheme.accent.opacity(0.50), lineWidth: 0.7) }
++        }
++        .padding(.horizontal, 12)
++        .padding(.vertical, 10)
++        .background {
++            RoundedRectangle(cornerRadius: 14, style: .continuous)
++                .fill(Color.black.opacity(0.88))
++                .overlay {
++                    RoundedRectangle(cornerRadius: 14, style: .continuous)
++                        .fill(
++                            LinearGradient(
++                                colors: [AppTheme.accent.opacity(0.20), AppTheme.accentDeep.opacity(0.22), Color.clear],
++                                startPoint: .topLeading,
++                                endPoint: .bottomTrailing
++                            )
++                        )
++                }
++        }
++        .overlay {
++            RoundedRectangle(cornerRadius: 14, style: .continuous)
++                .strokeBorder(AppTheme.accent.opacity(0.50), lineWidth: 0.9)
++        }
++        .overlay {
++            AuraCornerBrackets(length: 11)
++                .padding(4)
++        }
++        .overlay(alignment: .bottom) {
++            AuraScanLine()
++                .frame(height: 1)
++                .padding(.horizontal, 12)
++                .padding(.bottom, 1)
++        }
++        .overlay {
++            AuraLightningBorder(cornerRadius: 14, intensity: 0.85)
++        }
++        .shadow(color: AppTheme.accent.opacity(0.25), radius: 10)
++    }
++
+     private func patchTab(index: Int, titleKey: String, systemImage: String) -> some View {
+         let isActive = selectedSegment == index
+         return Button {
+@@ -1028,6 +1171,7 @@
+ private struct PatchToggleCard: View {
+     let title: String
+     let systemImage: String
++    var code: String? = nil
+     @Binding var isOn: Bool
+     var disabled = false
+ 
+@@ -1040,11 +1184,7 @@
+             withAnimation(.spring(response: 0.30, dampingFraction: 0.76)) {
+                 isOn = next
+             }
+-            AuraToastCenter.shared.show(
+-                title: title,
+-                detail: next ? "OPCIÓN ACTIVADA" : "OPCIÓN RESTAURADA",
+-                isOn: next
+-            )
++            AuraPatchFeedbackCenter.shared.show(title: title, isOn: next)
+         } label: {
+             HStack(spacing: 12) {
+                 ZStack {
+@@ -1062,11 +1202,13 @@
+ 
+                 VStack(alignment: .leading, spacing: 3) {
+                     Text(title)
+-                        .font(.system(size: 14, weight: .bold, design: .rounded))
++                        .font(.system(size: 14, weight: .heavy, design: .monospaced))
++                        .tracking(0.6)
++                        .textCase(.uppercase)
+                         .foregroundStyle(.white)
+                         .lineLimit(1)
+-                        .minimumScaleFactor(0.72)
+-                    Text(isOn ? "PROTOCOL // ACTIVE" : "PROTOCOL // IDLE")
++                        .minimumScaleFactor(0.62)
++                    Text(((code.map { $0 + " · " } ?? "") + (isOn ? "PROTOCOL // ACTIVE" : "PROTOCOL // IDLE")).uppercased())
+                         .font(AppTheme.monoFontSmall)
+                         .tracking(1.2)
+                         .foregroundStyle(isOn ? AppTheme.auraCyan : .white.opacity(0.34))
+@@ -1129,6 +1271,13 @@
+                         .padding(.horizontal, 12)
+                 }
+             }
++            .overlay {
++                AuraLightningBorder(
++                    cornerRadius: 15,
++                    lineWidth: isOn ? 1.2 : 0.9,
++                    intensity: isOn ? 1 : 0.5
++                )
++            }
+             .shadow(
+                 color: AppTheme.accent.opacity(isOn ? (isPulsing ? 0.62 : 0.30) : 0.08),
+                 radius: isOn ? (isPulsing ? 16 : 9) : 4
+@@ -1181,58 +1330,259 @@
+     }
+ }
+ 
++// MARK: - Patch feedback
++
++struct AuraPatchFeedback: Identifiable, Equatable {
++    let id = UUID()
++    let title: String
++    let isOn: Bool
++}
++
++@MainActor
++final class AuraPatchFeedbackCenter: ObservableObject {
++    static let shared = AuraPatchFeedbackCenter()
++
++    @Published private(set) var feedback: AuraPatchFeedback?
++
++    func show(title: String, isOn: Bool) {
++        withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
++            feedback = AuraPatchFeedback(title: title, isOn: isOn)
++        }
++    }
++
++    func clear() {
++        withAnimation(.easeOut(duration: 0.24)) {
++            feedback = nil
++        }
++    }
++}
++
+ // MARK: - PatchActivityOverlay
+ 
+-/// Floating loader shown in the middle of the screen while a patch is being
+-/// applied or restored. Text-free so it works the same for every patch.
++/// Loader shown while a patch is applied or restored. When the work ends the
++/// result message appears under the loader for an activation and floats in the
++/// middle of the screen for a restore.
+ struct PatchActivityOverlay: View {
+-    @State private var isSpinning = false
+-    @State private var isPulsing = false
++    let busy: Bool
++    let feedback: AuraPatchFeedback?
++    let onDismiss: () -> Void
+ 
+     var body: some View {
+         ZStack {
+-            Color.black.opacity(0.18)
+-                .ignoresSafeArea()
++            if busy || feedback != nil {
++                Color.black.opacity(busy ? 0.42 : 0.26)
++                    .ignoresSafeArea()
++                    .transition(.opacity)
++
++                if busy {
++                    VStack(spacing: 15) {
++                        AuraActivityRing(completed: false)
++                        Text("SINCRONIZANDO PROTOCOLO…")
++                            .font(.system(size: 9, weight: .bold, design: .monospaced))
++                            .tracking(2)
++                            .foregroundStyle(AppTheme.accentSoft.opacity(0.88))
++                    }
++                    .transition(.opacity)
++                } else if let feedback {
++                    if feedback.isOn {
++                        VStack(spacing: 14) {
++                            AuraActivityRing(completed: true)
++                            AuraPatchResultCard(feedback: feedback)
++                        }
++                        .padding(.horizontal, 24)
++                        .transition(.opacity)
++                    } else {
++                        AuraPatchResultCard(feedback: feedback)
++                            .padding(.horizontal, 24)
++                            .transition(
++                                .asymmetric(
++                                    insertion: .scale(scale: 0.9).combined(with: .opacity),
++                                    removal: .opacity
++                                )
++                            )
++                    }
++                }
++            }
++        }
++        .animation(.easeInOut(duration: 0.22), value: busy)
++        .animation(.spring(response: 0.38, dampingFraction: 0.85), value: feedback)
++        .allowsHitTesting(busy)
++        .task(id: dismissKey) {
++            guard !busy, feedback != nil else { return }
++            try? await Task.sleep(nanoseconds: 2_600_000_000)
++            guard !Task.isCancelled else { return }
++            onDismiss()
++        }
++    }
+ 
+-            ZStack {
+-                Circle()
+-                    .stroke(AppTheme.accent.opacity(0.18), lineWidth: 4)
+-                    .frame(width: 76, height: 76)
++    private var dismissKey: String {
++        "\(busy)-\(feedback?.id.uuidString ?? "-")"
++    }
++}
+ 
+-                Circle()
+-                    .trim(from: 0, to: 0.30)
+-                    .stroke(
+-                        AngularGradient(
+-                            colors: [AppTheme.accent, AppTheme.accentSoft, AppTheme.accent.opacity(0.15)],
+-                            center: .center
+-                        ),
+-                        style: StrokeStyle(lineWidth: 4.2, lineCap: .round)
+-                    )
+-                    .frame(width: 76, height: 76)
+-                    .rotationEffect(.degrees(isSpinning ? 360 : 0))
++/// Realistic multi-layer activity ring used by the patch loader.
++struct AuraActivityRing: View {
++    var completed: Bool = false
