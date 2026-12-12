@@ -1,0 +1,116 @@
+import SwiftUI
+import UIKit
+
+/// Shared blue-on-black "aura" palette used across the app.
+enum AppTheme {
+    static let accent = Color(red: 0.16, green: 0.66, blue: 1.00)
+    static let accentSoft = Color(red: 0.45, green: 0.85, blue: 1.00)
+    static let accentDeep = Color(red: 0.04, green: 0.26, blue: 0.56)
+    static let auraCyan = Color(red: 0.18, green: 0.95, blue: 0.96)
+    static let pageBackground = Color(red: 0.010, green: 0.020, blue: 0.040)
+    static let consoleBackground = Color(red: 0.030, green: 0.058, blue: 0.098)
+    static let glass = Color(red: 0.050, green: 0.110, blue: 0.190).opacity(0.72)
+    static let edge = accent.opacity(0.45)
+    static let glow = accent.opacity(0.32)
+    static let pageInset: CGFloat = 16
+    static let rowIconSize: CGFloat = 17
+    static let rowIconFrame: CGFloat = 28
+    static let fileRowIconSize: CGFloat = 17
+    static let fileRowIconFrame: CGFloat = 30
+    static let fileRowHeight: CGFloat = 60
+    static let appIconSize: CGFloat = 32
+    static let emptyIconSize: CGFloat = 30
+    static let selectionIconSize: CGFloat = 18
+    static let monoFont = Font.system(size: 11, weight: .semibold, design: .monospaced)
+    static let monoFontSmall = Font.system(size: 9, weight: .bold, design: .monospaced)
+}
+
+// MARK: - Backdrops
+
+struct NeonBackdrop: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        GeometryReader { proxy in
+            let longest = max(proxy.size.width, proxy.size.height)
+            TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: reduceMotion)) { timeline in
+                let time = timeline.date.timeIntervalSinceReferenceDate
+                ZStack {
+                    AppTheme.pageBackground
+                    RadialGradient(
+                        colors: [AppTheme.accent.opacity(0.30), .clear],
+                        center: UnitPoint(
+                            x: 0.50 + 0.20 * CGFloat(sin(time * 0.22)),
+                            y: 0.10 + 0.06 * CGFloat(cos(time * 0.17))
+                        ),
+                        startRadius: 2,
+                        endRadius: longest * 0.82
+                    )
+                    RadialGradient(
+                        colors: [AppTheme.auraCyan.opacity(0.15), .clear],
+                        center: UnitPoint(x: 0.45 + 0.30 * CGFloat(cos(time * 0.16)), y: 0.88),
+                        startRadius: 1,
+                        endRadius: longest * 0.66
+                    )
+                    RadialGradient(
+                        colors: [AppTheme.accentDeep.opacity(0.55), .clear],
+                        center: UnitPoint(x: 0.08, y: 0.42),
+                        startRadius: 1,
+                        endRadius: longest * 0.55
+                    )
+                }
+            }
+            .ignoresSafeArea()
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+struct AuraGridOverlay: View {
+    var body: some View {
+        Canvas { context, size in
+            let step: CGFloat = 26
+            var path = Path()
+            var x: CGFloat = 0
+            while x <= size.width {
+                path.move(to: CGPoint(x: x, y: 0))
+                path.addLine(to: CGPoint(x: x, y: size.height))
+                x += step
+            }
+            var y: CGFloat = 0
+            while y <= size.height {
+                path.move(to: CGPoint(x: 0, y: y))
+                path.addLine(to: CGPoint(x: size.width, y: y))
+                y += step
+            }
+            context.stroke(path, with: .color(AppTheme.accent.opacity(0.05)), lineWidth: 0.5)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .ignoresSafeArea()
+    }
+}
+
+struct FallingRedParticlesBackdrop: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: reduceMotion)) { timeline in
+            Canvas { context, size in
+                let time = timeline.date.timeIntervalSinceReferenceDate
+                let cycle = Double(size.height + 48)
+
+                for particle in 0..<30 {
+                    let xFraction = Double((particle * 53 + 17) % 103) / 103
+                    let x = size.width * CGFloat(xFraction)
+                    let speed = 24 + Double(particle % 6) * 12
+                    let phase = Double((particle * 79) % 131) / 131 * cycle
+                    let y = CGFloat((time * speed + phase).truncatingRemainder(dividingBy: cycle)) - 24
+                    let length: CGFloat = particle.isMultiple(of: 4) ? 18 : 10
+                    let streak = CGRect(x: x, y: y, width: 1.4, height: length)
+                    context.fill(
+                        Path(roundedRect: streak, cornerRadius: 0.7),
+                        with: .color(AppTheme.accent.opacity(particle.isMultiple(of: 3) ? 0.42 : 0.20))
+                    )
+
+                    if particle.isMultiple(of: 5) {
