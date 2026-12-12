@@ -1363,9 +1363,9 @@ final class AuraPatchFeedbackCenter: ObservableObject {
 /// result message appears under the loader for an activation and floats in the
 /// middle of the screen for a restore.
 struct PatchActivityOverlay: View {
-    let busy: Bool
-    let feedback: AuraPatchFeedback?
-    let onDismiss: () -> Void
+    var busy: Bool = true
+    var feedback: AuraPatchFeedback? = nil
+    var onDismiss: () -> Void = {}
 
     var body: some View {
         ZStack {
