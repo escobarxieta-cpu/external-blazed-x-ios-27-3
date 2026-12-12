@@ -279,6 +279,107 @@ struct PatchProjectDetailView: View {
     @State private var actionAlert: PatchStoreAlert?
     @State private var shareRequest: PatchShareRequest?
 
+    @ViewBuilder
+    private var detailContent: some View {
+    if let item, let project = item.project {
+    headerSection(item: item, project: project)
+
+        Section(language.text("patch.password")) {
+            HStack(spacing: 12) {
+                Image(systemName: item.summary.isPasswordProtected ? "lock.fill" : "lock.open")
+                    .foregroundStyle(AppTheme.accent)
+                    .frame(width: 24)
+                Text(language.text(item.summary.isPasswordProtected
+                    ? "patch.password_locked"
+                    : "patch.no_password"))
+                    .font(.subheadline)
+            }
+        }
+
+        Section {
+            Button {
+                showApplyConfirmation = true
+            } label: {
+                actionLabel("patch.apply", systemImage: "checkmark.shield.fill")
+            }
+            .disabled(isWorking)
+
+            if receipt != nil {
+                Button(role: .destructive) {
+                    showRestoreConfirmation = true
+                } label: {
+                    actionLabel("patch.restore", systemImage: "arrow.uturn.backward.circle")
+                }
+                .disabled(isWorking)
+            }
+
+            Button(action: prepareExport) {
+                actionLabel("patch.export", systemImage: "square.and.arrow.up")
+            }
+            .disabled(isWorking)
+        } footer: {
+            Text(language.text("patch.apply_footer"))
+        }
+    }
+    }
+
+    @ViewBuilder
+    private func headerSection(item: PatchLibraryItem, project: PatchProject) -> some View {
+    if isWorkspaceProject {
+        Section {
+            ForEach(project.allBundleIdentifiers, id: \.self) { bundleID in
+                Label {
+                    Text(bundleID)
+                        .font(.subheadline.monospaced())
+                } icon: {
+                    Image(systemName: "app.dashed")
+                        .foregroundStyle(AppTheme.accent)
+                }
+            }
+            LabeledContent(language.text("patch.files")) {
+                Text("\(project.rules.count)")
+            }
+            LabeledContent(language.text("patch.folders")) {
+                Text("\(project.directories.count)")
+            }
+            if let workspaceURL = item.workspaceURL {
+                NavigationLink {
+                    FileBrowserView(
+                        containerPath: workspaceURL.path,
+                        title: project.name,
+                        bundleID: nil
+                    )
+                } label: {
+                    Label(
+                        language.text("patch.open_workspace"),
+                        systemImage: "folder"
+                    )
+                }
+            }
+        } header: {
+            Text(language.text("patch.workspace"))
+        } footer: {
+            Text(language.text("patch.workspace_detail_footer"))
+        }
+    } else {
+        Section {
+            ForEach(project.rules) { rule in
+                Button {
+                    editingRule = rule
+                } label: {
+                    ruleSummaryRow(rule)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(language.text("patch.edit_rule_hint"))
+            }
+        } header: {
+            Text(language.text("patch.rules"))
+        } footer: {
+            Text(language.text("patch.legacy_footer"))
+        }
+    }
+    }
+
     private var item: PatchLibraryItem? {
         store.items.first(where: { $0.id == projectID })
     }
@@ -293,98 +394,7 @@ struct PatchProjectDetailView: View {
 
     var body: some View {
         List {
-            if let item, let project = item.project {
-                if isWorkspaceProject {
-                    Section {
-                        ForEach(project.allBundleIdentifiers, id: \.self) { bundleID in
-                            Label {
-                                Text(bundleID)
-                                    .font(.subheadline.monospaced())
-                            } icon: {
-                                Image(systemName: "app.dashed")
-                                    .foregroundStyle(AppTheme.accent)
-                            }
-                        }
-                        LabeledContent(language.text("patch.files")) {
-                            Text("\(project.rules.count)")
-                        }
-                        LabeledContent(language.text("patch.folders")) {
-                            Text("\(project.directories.count)")
-                        }
-                        if let workspaceURL = item.workspaceURL {
-                            NavigationLink {
-                                FileBrowserView(
-                                    containerPath: workspaceURL.path,
-                                    title: project.name,
-                                    bundleID: nil
-                                )
-                            } label: {
-                                Label(
-                                    language.text("patch.open_workspace"),
-                                    systemImage: "folder"
-                                )
-                            }
-                        }
-                    } header: {
-                        Text(language.text("patch.workspace"))
-                    } footer: {
-                        Text(language.text("patch.workspace_detail_footer"))
-                    }
-                } else {
-                    Section {
-                        ForEach(project.rules) { rule in
-                            Button {
-                                editingRule = rule
-                            } label: {
-                                ruleSummaryRow(rule)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityHint(language.text("patch.edit_rule_hint"))
-                        }
-                    } header: {
-                        Text(language.text("patch.rules"))
-                    } footer: {
-                        Text(language.text("patch.legacy_footer"))
-                    }
-                }
-
-                Section(language.text("patch.password")) {
-                    HStack(spacing: 12) {
-                        Image(systemName: item.summary.isPasswordProtected ? "lock.fill" : "lock.open")
-                            .foregroundStyle(AppTheme.accent)
-                            .frame(width: 24)
-                        Text(language.text(item.summary.isPasswordProtected
-                            ? "patch.password_locked"
-                            : "patch.no_password"))
-                            .font(.subheadline)
-                    }
-                }
-
-                Section {
-                    Button {
-                        showApplyConfirmation = true
-                    } label: {
-                        actionLabel("patch.apply", systemImage: "checkmark.shield.fill")
-                    }
-                    .disabled(isWorking)
-
-                    if receipt != nil {
-                        Button(role: .destructive) {
-                            showRestoreConfirmation = true
-                        } label: {
-                            actionLabel("patch.restore", systemImage: "arrow.uturn.backward.circle")
-                        }
-                        .disabled(isWorking)
-                    }
-
-                    Button(action: prepareExport) {
-                        actionLabel("patch.export", systemImage: "square.and.arrow.up")
-                    }
-                    .disabled(isWorking)
-                } footer: {
-                    Text(language.text("patch.apply_footer"))
-                }
-            }
+            detailContent
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
