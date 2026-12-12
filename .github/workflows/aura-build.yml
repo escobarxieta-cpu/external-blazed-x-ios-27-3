@@ -19,7 +19,7 @@ jobs:
           git config user.name "aura-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           cat .aura/patch_aa .aura/patch_ab .aura/patch_ac > /tmp/ui.patch
-          for part in /tmp/ui.patch .aura/patch_ad .aura/patch_ae .aura/patch_af; do
+          for part in /tmp/ui.patch .aura/patch_ad .aura/patch_ae .aura/patch_af .aura/patch_ag; do
             if git apply --check "$part" 2>/dev/null; then
               git apply "$part"
               echo "$part applied"
