@@ -1,0 +1,20 @@
+--- a/ThreeOneOSFive/ContentView.swift
++++ b/ThreeOneOSFive/ContentView.swift
+@@ -774,7 +774,7 @@
+                             .padding(16)
+                             .redGlassPanel(radius: 15)
+                         } else {
+-                            ForEach(Array(aimItems.enumerated()), id: \.element.id) { index, item in
++                            ForEach(aimItems) { item in
+                                 if item.isLocked {
+                                     Button {
+                                         store.requestUnlock(for: item)
+@@ -787,7 +787,7 @@
+                                     PatchToggleCard(
+                                         title: aimDisplayName(for: item),
+                                         systemImage: "scope",
+-                                        code: String(format: "AIM-%02d", index + 1),
++                                        code: String(format: "AIM-%02d", (aimItems.firstIndex(where: { $0.id == item.id }) ?? 0) + 1),
+                                         isOn: Binding(
+                                             get: { store.isApplied(item) },
+                                             set: { setPatchEnabled($0, for: item, group: aimToggleGroup) }
