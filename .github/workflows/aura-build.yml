@@ -13,22 +13,26 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Assemble Aura sources
-        run: python3 .aura/assemble.py
-
-      - name: Verify assembled sources
+      - name: Apply Aura UI patch
         run: |
-          wc -c ThreeOneOSFive/views/DesignSystem.swift ThreeOneOSFive/ContentView.swift ThreeOneOSFive/App.swift ThreeOneOSFive/views/OnboardingView.swift
-          sha256sum ThreeOneOSFive/views/DesignSystem.swift ThreeOneOSFive/ContentView.swift ThreeOneOSFive/App.swift ThreeOneOSFive/views/OnboardingView.swift
-          grep -c "AuraLoginView" ThreeOneOSFive/views/DesignSystem.swift
+          set -e
+          cat .aura/patch_aa .aura/patch_ab .aura/patch_ac > /tmp/ui.patch
+          git apply --check --verbose /tmp/ui.patch
+          git apply --verbose /tmp/ui.patch
+          if [ -f .aura/logo.b64 ]; then
+            base64 -d .aura/logo.b64 > ThreeOneOSFive/Assets.xcassets/BrandSamurai.imageset/BrandSamurai.jpg
+            rm -f ThreeOneOSFive/Assets.xcassets/BrandSamurai.imageset/BrandSamurai.png
+            printf '{\n  "images" : [\n    {\n      "filename" : "BrandSamurai.jpg",\n      "idiom" : "universal"\n    }\n  ],\n  "info" : {\n    "author" : "xcode",\n    "version" : 1\n  }\n}\n' > ThreeOneOSFive/Assets.xcassets/BrandSamurai.imageset/Contents.json
+          fi
+          wc -c ThreeOneOSFive/views/DesignSystem.swift ThreeOneOSFive/ContentView.swift
 
-      - name: Commit assembled sources
+      - name: Commit applied sources
         continue-on-error: true
         run: |
           git config user.name "aura-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add ThreeOneOSFive/views/DesignSystem.swift ThreeOneOSFive/ContentView.swift ThreeOneOSFive/App.swift ThreeOneOSFive/views/OnboardingView.swift
-          git commit -m "feat(ui): aura blue/black hacker redesign" || true
+          git add ThreeOneOSFive
+          git commit -m "feat(ui): aura v2 lightning borders, new logo, patch feedback" || true
           git push origin HEAD:main || true
 
       - name: Build for iOS device (unsigned)
