@@ -1,0 +1,509 @@
+                        var glow = Path()
+                        glow.move(to: CGPoint(x: x + 0.7, y: y))
+                        glow.addLine(to: CGPoint(x: x + 0.7, y: y + length + 12))
+                        context.stroke(glow, with: .color(AppTheme.accentSoft.opacity(0.26)), lineWidth: 0.6)
+                    }
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .ignoresSafeArea()
+    }
+}
+
+/// Black background with moving blue auras, a technical grid and code rain.
+struct AuraBackground: View {
+    var body: some View {
+        ZStack {
+            NeonBackdrop()
+            AuraGridOverlay()
+            FallingRedParticlesBackdrop()
+        }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+    }
+}
+
+struct AuraCornerBrackets: View {
+    var length: CGFloat = 12
+    var lineWidth: CGFloat = 1
+    var tint: Color = AppTheme.accent.opacity(0.85)
+
+    var body: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            let height = proxy.size.height
+            Path { path in
+                path.move(to: CGPoint(x: 0, y: length))
+                path.addLine(to: CGPoint(x: 0, y: 0))
+                path.addLine(to: CGPoint(x: length, y: 0))
+
+                path.move(to: CGPoint(x: width - length, y: 0))
+                path.addLine(to: CGPoint(x: width, y: 0))
+                path.addLine(to: CGPoint(x: width, y: length))
+
+                path.move(to: CGPoint(x: width, y: height - length))
+                path.addLine(to: CGPoint(x: width, y: height))
+                path.addLine(to: CGPoint(x: width - length, y: height))
+
+                path.move(to: CGPoint(x: length, y: height))
+                path.addLine(to: CGPoint(x: 0, y: height))
+                path.addLine(to: CGPoint(x: 0, y: height - length))
+            }
+            .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Toast
+
+struct AuraToastMessage: Identifiable, Equatable {
+    let id = UUID()
+    let title: String
+    let detail: String
+    let isOn: Bool
+}
+
+@MainActor
+final class AuraToastCenter: ObservableObject {
+    static let shared = AuraToastCenter()
+
+    @Published private(set) var message: AuraToastMessage?
+    private var dismissTask: Task<Void, Never>?
+
+    func show(title: String, detail: String, isOn: Bool) {
+        dismissTask?.cancel()
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
+            message = AuraToastMessage(title: title, detail: detail, isOn: isOn)
+        }
+        let currentID = message?.id
+        dismissTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 2_200_000_000)
+            guard let self, self.message?.id == currentID else { return }
+            withAnimation(.easeOut(duration: 0.28)) {
+                self.message = nil
+            }
+        }
+    }
+
+    func dismiss() {
+        dismissTask?.cancel()
+        withAnimation(.easeOut(duration: 0.2)) {
+            message = nil
+        }
+    }
+}
+
+struct AuraToastOverlay: View {
+    @ObservedObject private var center = AuraToastCenter.shared
+
+    var body: some View {
+        VStack {
+            if let message = center.message {
+                HStack(spacing: 11) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill((message.isOn ? AppTheme.accent : AppTheme.accentSoft).opacity(0.18))
+                        Image(systemName: message.isOn ? "bolt.fill" : "arrow.uturn.backward.circle.fill")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(message.isOn ? AppTheme.accent : AppTheme.accentSoft)
+                    }
+                    .frame(width: 28, height: 28)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(message.title)
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        Text(message.detail)
+                            .font(AppTheme.monoFontSmall)
+                            .tracking(1.5)
+                            .foregroundStyle(AppTheme.accentSoft)
+                    }
+
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .background {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(Color.black.opacity(0.92))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(
+                                    LinearGradient(
+                                        colors: [AppTheme.accent.opacity(0.24), Color.clear],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    )
+                                )
+                        }
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(AppTheme.accent.opacity(0.65), lineWidth: 0.9)
+                }
+                .overlay(alignment: .leading) {
+                    Capsule()
+                        .fill(message.isOn ? AppTheme.accent : AppTheme.accentSoft)
+                        .frame(width: 3)
+                        .padding(.vertical, 9)
+                        .padding(.leading, 4)
+                }
+                .shadow(color: AppTheme.accent.opacity(0.55), radius: 16, y: 4)
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
+            Spacer(minLength: 0)
+        }
+        .animation(.spring(response: 0.34, dampingFraction: 0.82), value: center.message)
+        .allowsHitTesting(false)
+        .accessibilityHidden(center.message == nil)
+    }
+}
+
+// MARK: - Surfaces
+
+struct RedGlassPanel: ViewModifier {
+    var radius: CGFloat = 18
+    var glow: Bool = true
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(.ultraThinMaterial)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: radius, style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: [AppTheme.glass, AppTheme.pageBackground.opacity(0.94)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                    }
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [
+                                AppTheme.accent.opacity(0.55),
+                                AppTheme.auraCyan.opacity(0.18),
+                                AppTheme.accent.opacity(0.10)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 0.9
+                    )
+            }
+            .shadow(color: glow ? AppTheme.glow : .clear, radius: glow ? 16 : 0, y: 0)
+    }
+}
+
+extension View {
+    func redGlassPanel(radius: CGFloat = 18, glow: Bool = true) -> some View {
+        modifier(RedGlassPanel(radius: radius, glow: glow))
+    }
+
+    func auraToastHost() -> some View {
+        overlay(alignment: .top) {
+            AuraToastOverlay()
+        }
+    }
+
+    func settingsOptionRow() -> some View {
+        self
+            .listRowBackground(SettingsOptionCardSurface())
+            .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+    }
+
+    func settingsOptionCardContent() -> some View {
+        self
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background { SettingsOptionCardSurface() }
+    }
+}
+
+struct SettingsOptionCardSurface: View {
+    var radius: CGFloat = 12
+    var glow: Bool = true
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .fill(Color.black.opacity(0.94))
+            .overlay {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                AppTheme.accent.opacity(0.22),
+                                AppTheme.accentDeep.opacity(0.30),
+                                Color.clear
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [AppTheme.accent.opacity(0.78), AppTheme.auraCyan.opacity(0.28)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 0.9
+                    )
+            }
+            .shadow(color: glow ? AppTheme.accent.opacity(0.30) : .clear, radius: glow ? 10 : 0)
+    }
+}
+
+struct RedPulseButtonStyle: ButtonStyle {
+    var cornerRadius: CGFloat = 14
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.965 : 1)
+            .overlay {
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(
+                        AppTheme.accent.opacity(configuration.isPressed ? 0.95 : 0.28),
+                        lineWidth: 1
+                    )
+                    .shadow(
+                        color: AppTheme.accent.opacity(configuration.isPressed ? 0.75 : 0.18),
+                        radius: configuration.isPressed ? 14 : 6
+                    )
+                    .allowsHitTesting(false)
+            }
+            .animation(.spring(response: 0.24, dampingFraction: 0.60), value: configuration.isPressed)
+    }
+}
+
+/// Animated horizontal scan line used on cards and headers.
+struct AuraScanLine: View {
+    var tint: Color = AppTheme.accent
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var travel: CGFloat = -1
+
+    var body: some View {
+        GeometryReader { proxy in
+            LinearGradient(
+                colors: [.clear, tint.opacity(0.85), .clear],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+            .frame(width: max(proxy.size.width * 0.42, 40), height: 1)
+            .offset(x: proxy.size.width * travel)
+            .onAppear {
+                guard !reduceMotion else {
+                    travel = 0.3
+                    return
+                }
+                withAnimation(.linear(duration: 2.6).repeatForever(autoreverses: false)) {
+                    travel = 1.4
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Components
+
+struct AppRowIcon: View {
+    let systemName: String
+    var tint: Color = AppTheme.accent
+    var symbolSize: CGFloat = AppTheme.rowIconSize
+    var frameSize: CGFloat = AppTheme.rowIconFrame
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(tint.opacity(0.14))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .strokeBorder(tint.opacity(0.38), lineWidth: 0.7)
+                }
+            Image(systemName: systemName)
+                .font(.system(size: symbolSize, weight: .medium))
+                .foregroundStyle(tint)
+        }
+        .frame(width: frameSize, height: frameSize)
+        .accessibilityHidden(true)
+    }
+}
+
+struct AppSearchField: View {
+    @Binding var text: String
+    let prompt: String
+    let clearLabel: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(AppTheme.accentSoft)
+                .accessibilityHidden(true)
+
+            TextField(prompt, text: $text)
+                .font(.system(size: 15, weight: .medium, design: .monospaced))
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+
+            if !text.isEmpty {
+                Button {
+                    text = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(clearLabel)
+            }
+        }
+        .padding(.horizontal, 11)
+        .frame(minHeight: 40)
+        .redGlassPanel(radius: 12, glow: false)
+        .padding(.horizontal, AppTheme.pageInset)
+        .padding(.vertical, 8)
+        .background(.bar)
+    }
+}
+
+struct AppLogo: View {
+    var size: CGFloat = 44
+
+    var body: some View {
+        Group {
+            if let icon = UIImage(named: "BrandSamurai") {
+                Image(uiImage: icon)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(AppTheme.accent)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [AppTheme.accentSoft.opacity(0.9), AppTheme.accent.opacity(0.35)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 0.9
+                )
+        }
+        .shadow(color: AppTheme.accent.opacity(0.65), radius: 12)
+        .accessibilityHidden(true)
+    }
+}
+
+struct BrandHeaderView: View {
+    var logoSize: CGFloat = 70
+    var title: String = "𝐄𝐗𝐓𝐄𝐑𝐍𝐀𝐋 𝐁𝐋𝐀𝐙𝐄𝐃 𝐗"
+    var subtitle: String? = nil
+
+    var body: some View {
+        HStack(spacing: 14) {
+            ZStack {
+                Circle()
+                    .strokeBorder(AppTheme.accent.opacity(0.22), lineWidth: 1)
+                    .frame(width: logoSize + 14, height: logoSize + 14)
+                AppLogo(size: logoSize)
+            }
+            VStack(alignment: .leading, spacing: 5) {
+                PulsingBrandTitle(title: title)
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(AppTheme.auraCyan)
+                        .frame(width: 5, height: 5)
+                    Text(subtitle ?? "SYSTEM ONLINE")
+                        .font(AppTheme.monoFontSmall)
+                        .tracking(1.4)
+                        .foregroundStyle(AppTheme.accentSoft.opacity(0.9))
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Color.black.opacity(0.86))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [AppTheme.accent.opacity(0.20), AppTheme.accentDeep.opacity(0.28), Color.clear],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                }
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(AppTheme.accent.opacity(0.55), lineWidth: 0.9)
+        }
+        .overlay(alignment: .bottom) {
+            AuraScanLine()
+                .frame(height: 1)
+                .padding(.horizontal, 10)
+                .padding(.bottom, 1)
+        }
+        .overlay {
+            AuraCornerBrackets(length: 13)
+                .padding(4)
+        }
+        .shadow(color: AppTheme.accent.opacity(0.32), radius: 14)
+    }
+}
+
+struct PulsingBrandTitle: View {
+    var title = "𝐄𝐗𝐓𝐄𝐑𝐍𝐀𝐋 𝐁𝐋𝐀𝐙𝐄𝐃 𝐗"
+    @State private var isGlowing = false
+
+    var body: some View {
+        Text(title)
+            .font(.system(size: 16, weight: .black, design: .rounded))
+            .lineLimit(1)
+            .minimumScaleFactor(0.62)
+            .foregroundStyle(
+                LinearGradient(
+                    colors: [.white, AppTheme.accentSoft, AppTheme.auraCyan, .white],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+            )
+            .shadow(color: AppTheme.accent.opacity(isGlowing ? 0.90 : 0.30), radius: isGlowing ? 16 : 5)
+            .opacity(isGlowing ? 1 : 0.82)
+            .onAppear {
+                withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) {
+                    isGlowing = true
+                }
+            }
+    }
+}
