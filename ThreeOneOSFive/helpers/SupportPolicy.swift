@@ -1,184 +1,114 @@
-import Foundation
-
-enum ExploitSupportPolicy {
-    struct VerifiedVersion: Identifiable {
-        let major: Int
-        let minor: Int
-        let patch: Int
-        let builds: [String]
-
-        init(_ major: Int, _ minor: Int, _ patch: Int = 0, builds: [String]) {
-            self.major = major
-            self.minor = minor
-            self.patch = patch
-            self.builds = builds
-        }
-
-        var id: String { "\(major).\(minor).\(patch)" }
-        var version: String {
-            patch == 0 ? "\(major).\(minor)" : "\(major).\(minor).\(patch)"
-        }
-    }
-
-    static let supportedMajorVersions = [17, 18, 26, 27]
-
-    static func buildCount(forMajor major: Int) -> Int {
-        verifiedVersions
-            .filter { $0.major == major }
-            .reduce(0) { $0 + $1.builds.count }
-    }
-
-    static let verifiedIOS27BetaBuilds: [(beta: Int, build: String)] = [
-        (1, "24A5355q"),
-        (2, "24A5370h"),
-        (3, "24A5380h"),
-        (4, "24A5390f"),
-        (5, "24A5408d"),
-        (6, "24A5418b"),
-        (7, "24A5424a"),
-        (8, "24A5430a")
-    ]
-
-    static let verifiedVersions: [VerifiedVersion] = [
-        .init(17, 0, builds: ["21A329"]),
-        .init(17, 0, 1, builds: ["21A340"]),
-        .init(17, 0, 2, builds: ["21A350", "21A351"]),
-        .init(17, 0, 3, builds: ["21A360"]),
-        .init(17, 1, builds: ["21B74", "21B80"]),
-        .init(17, 1, 1, builds: ["21B91"]),
-        .init(17, 1, 2, builds: ["21B101"]),
-        .init(17, 2, builds: ["21C62"]),
-        .init(17, 2, 1, builds: ["21C66"]),
-        .init(17, 3, builds: ["21D50"]),
-        .init(17, 3, 1, builds: ["21D61"]),
-        .init(17, 4, builds: ["21E219"]),
-        .init(17, 4, 1, builds: ["21E236", "21E237"]),
-        .init(17, 5, builds: ["21F79"]),
-        .init(17, 5, 1, builds: ["21F90"]),
-        .init(17, 6, builds: ["21G80"]),
-        .init(17, 6, 1, builds: ["21G93", "21G101"]),
-        .init(17, 7, builds: ["21H16"]),
-        .init(17, 7, 1, builds: ["21H216"]),
-        .init(17, 7, 2, builds: ["21H221"]),
-
-        .init(18, 0, builds: ["22A3354"]),
-        .init(18, 0, 1, builds: ["22A3370"]),
-        .init(18, 1, builds: ["22B83"]),
-        .init(18, 1, 1, builds: ["22B91"]),
-        .init(18, 2, builds: ["22C152"]),
-        .init(18, 2, 1, builds: ["22C161"]),
-        .init(18, 3, builds: ["22D63"]),
-        .init(18, 3, 1, builds: ["22D72"]),
-        .init(18, 3, 2, builds: ["22D82"]),
-        .init(18, 4, builds: ["22E240"]),
-        .init(18, 4, 1, builds: ["22E252"]),
-        .init(18, 5, builds: ["22F76"]),
-        .init(18, 6, builds: ["22G86"]),
-        .init(18, 6, 1, builds: ["22G90"]),
-        .init(18, 6, 2, builds: ["22G100"]),
-        .init(18, 7, builds: ["22H20"]),
-        .init(18, 7, 1, builds: ["22H31"]),
-        .init(18, 7, 2, builds: ["22H124"]),
-        .init(18, 7, 3, builds: ["22H217"]),
-        .init(18, 7, 4, builds: ["22H218"]),
-        .init(18, 7, 5, builds: ["22H311"]),
-        .init(18, 7, 6, builds: ["22H320"]),
-        .init(18, 7, 7, builds: ["22H333", "22H340"]),
-        .init(18, 7, 8, builds: ["22H352"]),
-        .init(18, 7, 9, builds: ["22H355"]),
-        .init(18, 7, 10, builds: ["22H374"]),
-
-        .init(26, 0, builds: ["23A341", "23A345"]),
-        .init(26, 0, 1, builds: ["23A355"]),
-        .init(26, 1, builds: ["23B85"]),
-        .init(26, 2, builds: ["23C55"]),
-        .init(26, 2, 1, builds: ["23C71"]),
-        .init(26, 3, builds: ["23D127"]),
-        .init(26, 3, 1, builds: ["23D8133"]),
-        .init(26, 4, builds: ["23E246"]),
-        .init(26, 4, 1, builds: ["23E254"]),
-        .init(26, 4, 2, builds: ["23E261"]),
-        .init(26, 5, builds: ["23F77"]),
-        .init(26, 5, 1, builds: ["23F81"]),
-        .init(26, 5, 2, builds: ["23F84"]),
-        .init(26, 6, builds: ["23G71"]),
-        .init(26, 6, 1, builds: ["23G83"]),
-        .init(26, 6, 2, builds: ["23G90"]),
-        .init(26, 7, builds: ["23H24"]),
-
-        .init(27, 0, builds: verifiedIOS27BetaBuilds.map { $0.build } + ["24A435", "24A437"]),
-        .init(27, 2, builds: ["24B5084k", "24B5089g"]),
-        .init(27, 2, 1, builds: ["24B156", "24B91034"]),
-        .init(27, 3, builds: ["24C5037i"])
-    ]
-
-    static func iOS27BetaNumber(for build: String) -> Int? {
-        verifiedIOS27BetaBuilds.first { $0.build == build }?.beta
-    }
-
-    static func supportsKernelExploit(major: Int, minor: Int, patch: Int) -> Bool {
-        guard minor >= 0, patch >= 0 else { return false }
-
-        return major == 17 || major == 18
-    }
-
-    /// iOS 18.7.2–18.7.10 has no on-device pairing. Import a file and use LocalDev.
-    static func usesImportedPairing(major: Int, minor: Int, patch: Int) -> Bool {
-        major == 18 && minor == 7 && (2...10).contains(patch)
-    }
-
-    static func isSupported(major: Int, minor: Int, patch: Int, build: String) -> Bool {
-        if usesImportedPairing(major: major, minor: minor, patch: patch) {
-            return true
-        }
-        if coversIOS27Through221(major: major, minor: minor, patch: patch) {
-            return true
-        }
-        return verifiedVersions.contains {
-            $0.major == major && $0.minor == minor && $0.patch == patch && $0.builds.contains(build)
-        }
-    }
-
-    /// Any build from iOS 27.0 through 27.2.1, not only the builds listed below.
-    static func coversIOS27Through221(major: Int, minor: Int, patch: Int) -> Bool {
-        guard major == 27, minor >= 0, patch >= 0 else { return false }
-        if minor < 2 { return true }
-        return minor == 2 && patch <= 1
-    }
-
-    static func requiresPairingTunnel(major: Int, minor: Int, patch: Int, build: String) -> Bool {
-        if major >= 27 {
-            return true
-        }
-        return usesImportedPairing(major: major, minor: minor, patch: patch)
-    }
-
-    /// iOS 26.0–26.7.2 and iOS 27.0–27.2.1 read containers with worse_query.
-    static func usesWorseQuery(major: Int, minor: Int, patch: Int, build: String) -> Bool {
-        if major == 26 {
-            return minor < 7 || (minor == 7 && patch <= 2)
-        }
-        if major == 27 {
-            if minor < 2 || (minor == 2 && patch <= 1) { return true }
-            return minor == 3 && patch == 0 && build == "24C5037i"
-        }
-        return false
-    }
-
-    static func isKernelExploitSupported(major: Int, minor: Int, patch: Int, build: String) -> Bool {
-        guard isSupported(major: major, minor: minor, patch: patch, build: build) else { return false }
-        if usesImportedPairing(major: major, minor: minor, patch: patch) {
-            return false
-        }
-
-        if supportsKernelExploit(major: major, minor: minor, patch: patch) {
-            return true
-        }
-
-        if major == 26 {
-            return true
-        }
-
-        return major == 27 && minor == 0 && patch == 0 && iOS27BetaNumber(for: build) != nil
-    }
-}
+aW1wb3J0IEZvdW5kYXRpb24KCmVudW0gRXhwbG9pdFN1cHBvcnRQb2xpY3kgewogICAgc3RydWN0IFZl
+cmlmaWVkVmVyc2lvbjogSWRlbnRpZmlhYmxlIHsKICAgICAgICBsZXQgbWFqb3I6IEludAogICAgICAg
+IGxldCBtaW5vcjogSW50CiAgICAgICAgbGV0IHBhdGNoOiBJbnQKICAgICAgICBsZXQgYnVpbGRzOiBb
+U3RyaW5nXQoKICAgICAgICBpbml0KF8gbWFqb3I6IEludCwgXyBtaW5vcjogSW50LCBfIHBhdGNoOiBJ
+bnQgPSAwLCBidWlsZHM6IFtTdHJpbmddKSB7CiAgICAgICAgICAgIHNlbGYubWFqb3IgPSBtYWpvcgog
+ICAgICAgICAgICBzZWxmLm1pbm9yID0gbWlub3IKICAgICAgICAgICAgc2VsZi5wYXRjaCA9IHBhdGNo
+CiAgICAgICAgICAgIHNlbGYuYnVpbGRzID0gYnVpbGRzCiAgICAgICAgfQoKICAgICAgICB2YXIgaWQ6
+IFN0cmluZyB7ICJcKG1ham9yKS5cKG1pbm9yKS5cKHBhdGNoKSIgfQogICAgICAgIHZhciB2ZXJzaW9u
+OiBTdHJpbmcgewogICAgICAgICAgICBwYXRjaCA9PSAwID8gIlwobWFqb3IpLlwobWlub3IpIiA6ICJc
+KG1ham9yKS5cKG1pbm9yKS5cKHBhdGNoKSIKICAgICAgICB9CiAgICB9CgogICAgc3RhdGljIGxldCBz
+dXBwb3J0ZWRNYWpvclZlcnNpb25zID0gWzE3LCAxOCwgMjYsIDI3XQoKICAgIHN0YXRpYyBmdW5jIGJ1
+aWxkQ291bnQoZm9yTWFqb3IgbWFqb3I6IEludCkgLT4gSW50IHsKICAgICAgICB2ZXJpZmllZFZlcnNp
+b25zCiAgICAgICAgICAgIC5maWx0ZXIgeyAkMC5tYWpvciA9PSBtYWpvciB9CiAgICAgICAgICAgIC5y
+ZWR1Y2UoMCkgeyAkMCArICQxLmJ1aWxkcy5jb3VudCB9CiAgICB9CgogICAgc3RhdGljIGxldCB2ZXJp
+ZmllZElPUzI3QmV0YUJ1aWxkczogWyhiZXRhOiBJbnQsIGJ1aWxkOiBTdHJpbmcpXSA9IFsKICAgICAg
+ICAoMSwgIjI0QTUzNTVxIiksCiAgICAgICAgKDIsICIyNEE1MzcwaCIpLAogICAgICAgICgzLCAiMjRB
+NTM4MGgiKSwKICAgICAgICAoNCwgIjI0QTUzOTBmIiksCiAgICAgICAgKDUsICIyNEE1NDA4ZCIpLAog
+ICAgICAgICg2LCAiMjRBNTQxOGIiKSwKICAgICAgICAoNywgIjI0QTU0MjRhIiksCiAgICAgICAgKDgs
+ICIyNEE1NDMwYSIpCiAgICBdCgogICAgc3RhdGljIGxldCB2ZXJpZmllZFZlcnNpb25zOiBbVmVyaWZp
+ZWRWZXJzaW9uXSA9IFsKICAgICAgICAuaW5pdCgxNywgMCwgYnVpbGRzOiBbIjIxQTMyOSJdKSwKICAg
+ICAgICAuaW5pdCgxNywgMCwgMSwgYnVpbGRzOiBbIjIxQTM0MCJdKSwKICAgICAgICAuaW5pdCgxNywg
+MCwgMiwgYnVpbGRzOiBbIjIxQTM1MCIsICIyMUEzNTEiXSksCiAgICAgICAgLmluaXQoMTcsIDAsIDMs
+IGJ1aWxkczogWyIyMUEzNjAiXSksCiAgICAgICAgLmluaXQoMTcsIDEsIGJ1aWxkczogWyIyMUI3NCIs
+ICIyMUI4MCJdKSwKICAgICAgICAuaW5pdCgxNywgMSwgMSwgYnVpbGRzOiBbIjIxQjkxIl0pLAogICAg
+ICAgIC5pbml0KDE3LCAxLCAyLCBidWlsZHM6IFsiMjFCMTAxIl0pLAogICAgICAgIC5pbml0KDE3LCAy
+LCBidWlsZHM6IFsiMjFDNjIiXSksCiAgICAgICAgLmluaXQoMTcsIDIsIDEsIGJ1aWxkczogWyIyMUM2
+NiJdKSwKICAgICAgICAuaW5pdCgxNywgMywgYnVpbGRzOiBbIjIxRDUwIl0pLAogICAgICAgIC5pbml0
+KDE3LCAzLCAxLCBidWlsZHM6IFsiMjFENjEiXSksCiAgICAgICAgLmluaXQoMTcsIDQsIGJ1aWxkczog
+WyIyMUUyMTkiXSksCiAgICAgICAgLmluaXQoMTcsIDQsIDEsIGJ1aWxkczogWyIyMUUyMzYiLCAiMjFF
+MjM3Il0pLAogICAgICAgIC5pbml0KDE3LCA1LCBidWlsZHM6IFsiMjFGNzkiXSksCiAgICAgICAgLmlu
+aXQoMTcsIDUsIDEsIGJ1aWxkczogWyIyMUY5MCJdKSwKICAgICAgICAuaW5pdCgxNywgNiwgYnVpbGRz
+OiBbIjIxRzgwIl0pLAogICAgICAgIC5pbml0KDE3LCA2LCAxLCBidWlsZHM6IFsiMjFHOTMiLCAiMjFH
+MTAxIl0pLAogICAgICAgIC5pbml0KDE3LCA3LCBidWlsZHM6IFsiMjFIMTYiXSksCiAgICAgICAgLmlu
+aXQoMTcsIDcsIDEsIGJ1aWxkczogWyIyMUgyMTYiXSksCiAgICAgICAgLmluaXQoMTcsIDcsIDIsIGJ1
+aWxkczogWyIyMUgyMjEiXSksCgogICAgICAgIC5pbml0KDE4LCAwLCBidWlsZHM6IFsiMjJBMzM1NCJd
+KSwKICAgICAgICAuaW5pdCgxOCwgMCwgMSwgYnVpbGRzOiBbIjIyQTMzNzAiXSksCiAgICAgICAgLmlu
+aXQoMTgsIDEsIGJ1aWxkczogWyIyMkI4MyJdKSwKICAgICAgICAuaW5pdCgxOCwgMSwgMSwgYnVpbGRz
+OiBbIjIyQjkxIl0pLAogICAgICAgIC5pbml0KDE4LCAyLCBidWlsZHM6IFsiMjJDMTUyIl0pLAogICAg
+ICAgIC5pbml0KDE4LCAyLCAxLCBidWlsZHM6IFsiMjJDMTYxIl0pLAogICAgICAgIC5pbml0KDE4LCAz
+LCBidWlsZHM6IFsiMjJENjMiXSksCiAgICAgICAgLmluaXQoMTgsIDMsIDEsIGJ1aWxkczogWyIyMkQ3
+MiJdKSwKICAgICAgICAuaW5pdCgxOCwgMywgMiwgYnVpbGRzOiBbIjIyRDgyIl0pLAogICAgICAgIC5p
+bml0KDE4LCA0LCBidWlsZHM6IFsiMjJFMjQwIl0pLAogICAgICAgIC5pbml0KDE4LCA0LCAxLCBidWls
+ZHM6IFsiMjJFMjUyIl0pLAogICAgICAgIC5pbml0KDE4LCA1LCBidWlsZHM6IFsiMjJGNzYiXSksCiAg
+ICAgICAgLmluaXQoMTgsIDYsIGJ1aWxkczogWyIyMkc4NiJdKSwKICAgICAgICAuaW5pdCgxOCwgNiwg
+MSwgYnVpbGRzOiBbIjIyRzkwIl0pLAogICAgICAgIC5pbml0KDE4LCA2LCAyLCBidWlsZHM6IFsiMjJH
+MTAwIl0pLAogICAgICAgIC5pbml0KDE4LCA3LCBidWlsZHM6IFsiMjJIMjAiXSksCiAgICAgICAgLmlu
+aXQoMTgsIDcsIDEsIGJ1aWxkczogWyIyMkgzMSJdKSwKICAgICAgICAuaW5pdCgxOCwgNywgMiwgYnVp
+bGRzOiBbIjIySDEyNCJdKSwKICAgICAgICAuaW5pdCgxOCwgNywgMywgYnVpbGRzOiBbIjIySDIxNyJd
+KSwKICAgICAgICAuaW5pdCgxOCwgNywgNCwgYnVpbGRzOiBbIjIySDIxOCJdKSwKICAgICAgICAuaW5p
+dCgxOCwgNywgNSwgYnVpbGRzOiBbIjIySDMxMSJdKSwKICAgICAgICAuaW5pdCgxOCwgNywgNiwgYnVp
+bGRzOiBbIjIySDMyMCJdKSwKICAgICAgICAuaW5pdCgxOCwgNywgNywgYnVpbGRzOiBbIjIySDMzMyIs
+ICIyMkgzNDAiXSksCiAgICAgICAgLmluaXQoMTgsIDcsIDgsIGJ1aWxkczogWyIyMkgzNTIiXSksCiAg
+ICAgICAgLmluaXQoMTgsIDcsIDksIGJ1aWxkczogWyIyMkgzNTUiXSksCiAgICAgICAgLmluaXQoMTgs
+IDcsIDEwLCBidWlsZHM6IFsiMjJIMzc0Il0pLAoKICAgICAgICAuaW5pdCgyNiwgMCwgYnVpbGRzOiBb
+IjIzQTM0MSIsICIyM0EzNDUiXSksCiAgICAgICAgLmluaXQoMjYsIDAsIDEsIGJ1aWxkczogWyIyM0Ez
+NTUiXSksCiAgICAgICAgLmluaXQoMjYsIDEsIGJ1aWxkczogWyIyM0I4NSJdKSwKICAgICAgICAuaW5p
+dCgyNiwgMiwgYnVpbGRzOiBbIjIzQzU1Il0pLAogICAgICAgIC5pbml0KDI2LCAyLCAxLCBidWlsZHM6
+IFsiMjNDNzEiXSksCiAgICAgICAgLmluaXQoMjYsIDMsIGJ1aWxkczogWyIyM0QxMjciXSksCiAgICAg
+ICAgLmluaXQoMjYsIDMsIDEsIGJ1aWxkczogWyIyM0Q4MTMzIl0pLAogICAgICAgIC5pbml0KDI2LCA0
+LCBidWlsZHM6IFsiMjNFMjQ2Il0pLAogICAgICAgIC5pbml0KDI2LCA0LCAxLCBidWlsZHM6IFsiMjNF
+MjU0Il0pLAogICAgICAgIC5pbml0KDI2LCA0LCAyLCBidWlsZHM6IFsiMjNFMjYxIl0pLAogICAgICAg
+IC5pbml0KDI2LCA1LCBidWlsZHM6IFsiMjNGNzciXSksCiAgICAgICAgLmluaXQoMjYsIDUsIDEsIGJ1
+aWxkczogWyIyM0Y4MSJdKSwKICAgICAgICAuaW5pdCgyNiwgNSwgMiwgYnVpbGRzOiBbIjIzRjg0Il0p
+LAogICAgICAgIC5pbml0KDI2LCA2LCBidWlsZHM6IFsiMjNHNzEiXSksCiAgICAgICAgLmluaXQoMjYs
+IDYsIDEsIGJ1aWxkczogWyIyM0c4MyJdKSwKICAgICAgICAuaW5pdCgyNiwgNiwgMiwgYnVpbGRzOiBb
+IjIzRzkwIl0pLAogICAgICAgIC5pbml0KDI2LCA3LCBidWlsZHM6IFsiMjNIMjQiXSksCgogICAgICAg
+IC5pbml0KDI3LCAwLCBidWlsZHM6IHZlcmlmaWVkSU9TMjdCZXRhQnVpbGRzLm1hcCB7ICQwLmJ1aWxk
+IH0gKyBbIjI0QTQzNSIsICIyNEE0MzciXSksCiAgICAgICAgLmluaXQoMjcsIDIsIGJ1aWxkczogWyIy
+NEI1MDg0ayIsICIyNEI1MDg5ZyJdKSwKICAgICAgICAuaW5pdCgyNywgMiwgMSwgYnVpbGRzOiBbIjI0
+QjE1NiIsICIyNEI5MTAzNCJdKSwKICAgICAgICAuaW5pdCgyNywgMywgYnVpbGRzOiBbIjI0QzUwMzdp
+Il0pCiAgICBdCgogICAgc3RhdGljIGZ1bmMgaU9TMjdCZXRhTnVtYmVyKGZvciBidWlsZDogU3RyaW5n
+KSAtPiBJbnQ/IHsKICAgICAgICB2ZXJpZmllZElPUzI3QmV0YUJ1aWxkcy5maXJzdCB7ICQwLmJ1aWxk
+ID09IGJ1aWxkIH0/LmJldGEKICAgIH0KCiAgICBzdGF0aWMgZnVuYyBzdXBwb3J0c0tlcm5lbEV4cGxv
+aXQobWFqb3I6IEludCwgbWlub3I6IEludCwgcGF0Y2g6IEludCkgLT4gQm9vbCB7CiAgICAgICAgZ3Vh
+cmQgbWlub3IgPj0gMCwgcGF0Y2ggPj0gMCBlbHNlIHsgcmV0dXJuIGZhbHNlIH0KCiAgICAgICAgcmV0
+dXJuIG1ham9yID09IDE3IHx8IG1ham9yID09IDE4CiAgICB9CgogICAgLy8vIGlPUyAxOC43LjLigJMx
+OC43LjEwIGhhcyBubyBvbi1kZXZpY2UgcGFpcmluZy4gSW1wb3J0IGEgZmlsZSBhbmQgdXNlIExvY2Fs
+RGV2LgogICAgc3RhdGljIGZ1bmMgdXNlc0ltcG9ydGVkUGFpcmluZyhtYWpvcjogSW50LCBtaW5vcjog
+SW50LCBwYXRjaDogSW50KSAtPiBCb29sIHsKICAgICAgICBtYWpvciA9PSAxOCAmJiBtaW5vciA9PSA3
+ICYmICgyLi4uMTApLmNvbnRhaW5zKHBhdGNoKQogICAgfQoKICAgIHN0YXRpYyBmdW5jIGlzU3VwcG9y
+dGVkKG1ham9yOiBJbnQsIG1pbm9yOiBJbnQsIHBhdGNoOiBJbnQsIGJ1aWxkOiBTdHJpbmcpIC0+IEJv
+b2wgewogICAgICAgIGlmIHVzZXNJbXBvcnRlZFBhaXJpbmcobWFqb3I6IG1ham9yLCBtaW5vcjogbWlu
+b3IsIHBhdGNoOiBwYXRjaCkgewogICAgICAgICAgICByZXR1cm4gdHJ1ZQogICAgICAgIH0KICAgICAg
+ICBpZiBjb3ZlcnNJT1MyN1Rocm91Z2gyMjEobWFqb3I6IG1ham9yLCBtaW5vcjogbWlub3IsIHBhdGNo
+OiBwYXRjaCkgewogICAgICAgICAgICByZXR1cm4gdHJ1ZQogICAgICAgIH0KICAgICAgICByZXR1cm4g
+dmVyaWZpZWRWZXJzaW9ucy5jb250YWlucyB7CiAgICAgICAgICAgICQwLm1ham9yID09IG1ham9yICYm
+ICQwLm1pbm9yID09IG1pbm9yICYmICQwLnBhdGNoID09IHBhdGNoICYmICQwLmJ1aWxkcy5jb250YWlu
+ncyhidWlsZCkKICAgICAgICB9CiAgICB9CgogICAgLy8vIEFueSBidWlsZCBmcm9tIGlPUyAyNy4wIHRo
+cm91Z2ggMjcuMi4xLCBub3Qgb25seSB0aGUgYnVpbGRzIGxpc3RlZCBiZWxvdy4KICAgIHN0YXRpYyBm
+dW5jIGNvdmVyc0lPUzI3VGhyb3VnaDIyMShtYWpvcjogSW50LCBtaW5vcjogSW50LCBwYXRjaDogSW50
+KSAtPiBCb29sIHsKICAgICAgICBndWFyZCBtYWpvciA9PSAyNywgbWlub3IgPj0gMCwgcGF0Y2ggPj0g
+MCBlbHNlIHsgcmV0dXJuIGZhbHNlIH0KICAgICAgICBpZiBtaW5vciA8IDIgeyByZXR1cm4gdHJ1ZSB9
+CiAgICAgICAgcmV0dXJuIG1pbm9yID09IDIgJiYgcGF0Y2ggPD0gMQogICAgfQoKICAgIHN0YXRpYyBm
+dW5jIHJlcXVpcmVzUGFpcmluZ1R1bm5lbChtYWpvcjogSW50LCBtaW5vcjogSW50LCBwYXRjaDogSW50
+LCBidWlsZDogU3RyaW5nKSAtPiBCb29sIHsKICAgICAgICBpZiBtYWpvciA+PSAyNyB7CiAgICAgICAg
+ICAgIHJldHVybiB0cnVlCiAgICAgICAgfQogICAgICAgIHJldHVybiB1c2VzSW1wb3J0ZWRQYWlyaW5n
+KG1ham9yOiBtYWpvciwgbWlub3I6IG1pbm9yLCBwYXRjaDogcGF0Y2gpCiAgICB9CgogICAgLy8vIGlP
+UyAyNi4w4oCTMjYuNy4yIGFuZCBpT1MgMjcuMOKAkzI3LjIuMSByZWFkIGNvbnRhaW5lcnMgd2l0aCB3
+b3JzZV9xdWVyeS4KICAgIHN0YXRpYyBmdW5jIHVzZXNXb3JzZVF1ZXJ5KG1ham9yOiBJbnQsIG1pbm9y
+OiBJbnQsIHBhdGNoOiBJbnQsIGJ1aWxkOiBTdHJpbmcpIC0+IEJvb2wgewogICAgICAgIGlmIG1ham9y
+ID09IDI2IHsKICAgICAgICAgICAgcmV0dXJuIG1pbm9yIDwgNyB8fCAobWlub3IgPT0gNyAmJiBwYXRj
+aCA8PSAyKQogICAgICAgIH0KICAgICAgICBpZiBtYWpvciA9PSAyNyB7CiAgICAgICAgICAgIGlmIG1p
+bm9yIDwgMiB8fCAobWlub3IgPT0gMiAmJiBwYXRjaCA8PSAxKSB7IHJldHVybiB0cnVlIH0KICAgICAg
+ICAgICAgcmV0dXJuIG1pbm9yID09IDMgJiYgcGF0Y2ggPT0gMCAmJiBidWlsZCA9PSAiMjRDNTAzN2ki
+CiAgICAgICAgfQogICAgICAgIHJldHVybiBmYWxzZQogICAgfQoKICAgIHN0YXRpYyBmdW5jIGlzS2Vy
+bmVsRXhwbG9pdFN1cHBvcnRlZChtYWpvcjogSW50LCBtaW5vcjogSW50LCBwYXRjaDogSW50LCBidWls
+ZDogU3RyaW5nKSAtPiBCb29sIHsKICAgICAgICBndWFyZCBpc1N1cHBvcnRlZChtYWpvcjogbWFqb3Is
+IG1pbm9yOiBtaW5vciwgcGF0Y2g6IHBhdGNoLCBidWlsZDogYnVpbGQpIGVsc2UgeyByZXR1cm4gZmFs
+c2UgfQogICAgICAgIGlmIHVzZXNJbXBvcnRlZFBhaXJpbmcobWFqb3I6IG1ham9yLCBtaW5vcjogbWlu
+b3IsIHBhdGNoOiBwYXRjaCkgewogICAgICAgICAgICByZXR1cm4gZmFsc2UKICAgICAgICB9CgogICAg
+ICAgIGlmIHN1cHBvcnRzS2VybmVsRXhwbG9pdChtYWpvcjogbWFqb3IsIG1pbm9yOiBtaW5vciwgcGF0
+Y2g6IHBhdGNoKSB7CiAgICAgICAgICAgIHJldHVybiB0cnVlCiAgICAgICAgfQoKICAgICAgICByZXR1
+cm4gbWFqb3IgPT0gMjcgJiYgbWlub3IgPT0gMCAmJiBwYXRjaCA9PSAwICYmIGlPUzI3QmV0YU51bWJl
+cihmb3I6IGJ1aWxkKSAhPSBuaWwKICAgIH0KfQ==
