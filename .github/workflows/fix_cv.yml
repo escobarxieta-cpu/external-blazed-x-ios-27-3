@@ -1,0 +1,47 @@
+name: Fix ContentView
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Remove AimShortcutPanel block
+        run: |
+          python3 << 'PYEOF'
+          path = "ThreeOneOSFive/ContentView.swift"
+          with open(path, "r") as f:
+              content = f.read()
+          old = """                                    if aimShortcutsVisible && !item.isLocked {
+                                        AimShortcutPanel { enabled in
+                                            guard let request = makeShortcutRequest(for: item, enabled: enabled) else { return }
+                                            UIPasteboard.general.string = request.url.absoluteString
+                                            shortcutRequest = request
+                                        }
+                                    }
+"""
+          if old in content:
+              content = content.replace(old, "\n")
+              with open(path, "w") as f:
+                  f.write(content)
+              print("Replaced successfully")
+          else:
+              print("Pattern not found - checking if already removed")
+              if "AimShortcutPanel" in content:
+                  print("AimShortcutPanel still referenced somewhere")
+              else:
+                  print("AimShortcutPanel not found - already clean")
+          PYEOF
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add ThreeOneOSFive/ContentView.swift
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "Remove AimShortcutPanel block from FreeFirePatchView"
+            git push
+          fi
