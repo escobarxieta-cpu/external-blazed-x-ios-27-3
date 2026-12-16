@@ -1,6 +1,5 @@
 name: Fix ContentView
-on:
-  workflow_dispatch:
+on: workflow_dispatch
 permissions:
   contents: write
 jobs:
@@ -8,6 +7,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
       - name: Remove AimShortcutPanel block
         run: |
           python3 << 'PYEOF'
@@ -37,11 +40,11 @@ jobs:
       - name: Commit and push
         run: |
           git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add ThreeOneOSFive/ContentView.swift
           if git diff --cached --quiet; then
             echo "No changes to commit"
           else
             git commit -m "Remove AimShortcutPanel block from FreeFirePatchView"
-            git push
+            git push origin main
           fi
