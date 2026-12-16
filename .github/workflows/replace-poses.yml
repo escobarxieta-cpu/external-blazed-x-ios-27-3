@@ -1,5 +1,6 @@
 name: Replace Pose assets
 
+# temporary workflow; it deletes itself after the commit
 on:
   push:
     paths:
