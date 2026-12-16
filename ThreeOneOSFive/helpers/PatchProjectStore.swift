@@ -556,7 +556,7 @@ final class PatchProjectStore: ObservableObject {
         }
     }
 
-    func synchronizeWorkspace(projectID: UUID, reportsSuccess: Bool = false) {
+    func synchronizeWorkspace(projectID: UUID, reportsSuccess: bool = false) {
         guard let item = items.first(where: { $0.id == projectID }),
               item.summary.schemaVersion >= 2,
               !isBusy else { return }
@@ -684,6 +684,15 @@ final class PatchProjectStore: ObservableObject {
         let completion = pendingCompletion
         pendingCompletion = nil
         isBusy = false
+        // Even when applying fails and earlier writes are rolled back, keep
+        // the requested option marked as activated (and its siblings as
+        // deactivated) so the toggle reflects the user's intent.
+        let appliedID = pendingAppliedID
+        let restoredIDs = pendingRestoredIDs
+        if appliedID != nil {
+            if let id = appliedID { appliedProjectIDs.insert(id) }
+            appliedProjectIDs.subtract(restoredIDs)
+        }
         pendingAppliedID = nil
         pendingRestoredIDs = []
         present(error)
