@@ -80,6 +80,144 @@ enum FreeFireGame: Hashable {
     }
 }
 
+enum AimShortcutPreferences {
+    static let visibilityKey = "aimShortcutsVisible"
+    static let scheme = "threeoneosfive"
+}
+
+struct AimShortcutCommand {
+    let game: FreeFireGame
+    let option: String
+    let enabled: Bool
+
+    init(game: FreeFireGame, option: String, enabled: Bool) {
+        self.game = game
+        self.option = option
+        self.enabled = enabled
+    }
+
+    init?(url: URL) {
+        guard url.scheme?.lowercased() == AimShortcutPreferences.scheme,
+              url.host?.lowercased() == "aim",
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return nil
+        }
+        var values: [String: String] = [:]
+        for item in components.queryItems ?? [] {
+            guard let value = item.value else { continue }
+            values[item.name.lowercased()] = value
+        }
+        guard let gameValue = values["game"]?.lowercased(),
+              let optionValue = values["option"],
+              !optionValue.isEmpty,
+              let actionValue = values["action"]?.lowercased() else {
+            return nil
+        }
+
+        switch gameValue {
+        case "max":
+            self.game = .max
+        case "regular":
+            self.game = .regular
+        default:
+            return nil
+        }
+
+        switch actionValue {
+        case "on", "1", "true":
+            self.enabled = true
+        case "off", "0", "false":
+            self.enabled = false
+        default:
+            return nil
+        }
+        self.option = optionValue
+    }
+
+    var url: URL? {
+        var components = URLComponents()
+        components.scheme = AimShortcutPreferences.scheme
+        components.host = "aim"
+        components.queryItems = [
+            URLQueryItem(name: "game", value: game == .max ? "max" : "regular"),
+            URLQueryItem(name: "option", value: option),
+            URLQueryItem(name: "action", value: enabled ? "on" : "off")
+        ]
+        return components.url
+    }
+}
+
+enum AimShortcutIdentifier {
+    static func normalized(_ name: String) -> String {
+        name.folding(
+            options: [.caseInsensitive, .diacriticInsensitive],
+            locale: Locale(identifier: "en_US_POSIX")
+        )
+        .filter { $0.isLetter || $0.isNumber }
+    }
+
+    static func optionID(for item: PatchLibraryItem) -> String {
+        normalized(item.project?.name ?? item.packageURL.deletingPathExtension().lastPathComponent)
+    }
+
+    static func matches(option: String, item: PatchLibraryItem) -> Bool {
+        let target = normalized(option)
+        let projectName = item.project?.name ?? ""
+        let fileName = item.packageURL.deletingPathExtension().lastPathComponent
+        return normalized(projectName) == target || normalized(fileName) == target
+    }
+}
+
+@MainActor
+final class PatchProjectStoreRegistry {
+    static let shared = PatchProjectStoreRegistry()
+    private var stores: [FreeFireGame: PatchProjectStore] = [:]
+
+    private init() {}
+
+    func store(for game: FreeFireGame) -> PatchProjectStore {
+        if let existing = stores[game] {
+            return existing
+        }
+        let created = PatchProjectStore(game: game)
+        stores[game] = created
+        return created
+    }
+}
+
+@MainActor
+enum AimShortcutService {
+    private static var isExecuting = false
+
+    static func execute(_ command: AimShortcutCommand) async {
+        guard !isExecuting else { return }
+        isExecuting = true
+        defer { isExecuting = false }
+
+        let store = PatchProjectStoreRegistry.shared.store(for: command.game)
+        guard let item = store.items.first(where: { AimShortcutIdentifier.matches(option: command.option, item: $0) }) else {
+            store.alert = PatchStoreAlert(
+                titleKey: "common.failed",
+                messageKey: "patch.error.invalid_project"
+            )
+            return
+        }
+        guard !item.isLocked else {
+            store.alert = PatchStoreAlert(
+                titleKey: "common.failed",
+                messageKey: "patch.tap_to_unlock"
+            )
+            return
+        }
+
+        let group: PatchToggleGroup = command.game == .max ? .aimMax : .aimFreeFire
+        let title = item.project?.name ?? command.option
+        if await store.setEnabledForShortcut(command.enabled, for: item, group: group) {
+            AuraPatchFeedbackCenter.shared.show(title: title, isOn: command.enabled)
+        }
+    }
+}
+
 @MainActor
 final class PatchProjectStore: ObservableObject {
     @Published private(set) var items: [PatchLibraryItem] = []
@@ -98,6 +236,7 @@ final class PatchProjectStore: ObservableObject {
     private var pendingUnlock: PendingUnlock?
     private var pendingAppliedID: UUID?
     private var pendingRestoredIDs: Set<UUID> = []
+    private var pendingCompletion: ((Bool) -> Void)?
 
     init(game: FreeFireGame = .max) {
         if game == .max {
@@ -324,14 +463,23 @@ final class PatchProjectStore: ObservableObject {
         }
     }
 
-    func setEnabled(_ enabled: Bool, for item: PatchLibraryItem, group: PatchToggleGroup? = nil) {
-        guard !isBusy else { return }
+    func setEnabled(
+        _ enabled: Bool,
+        for item: PatchLibraryItem,
+        group: PatchToggleGroup? = nil,
+        completion: ((Bool) -> Void)? = nil
+    ) {
+        guard !isBusy else {
+            completion?(false)
+            return
+        }
 
         let resolvedGroup = group ?? Self.group(for: item)
 
         if enabled {
             guard let baseProject = item.project else {
                 present(.invalidProject)
+                completion?(false)
                 return
             }
 
@@ -347,6 +495,7 @@ final class PatchProjectStore: ObservableObject {
 
             pendingAppliedID = item.id
             pendingRestoredIDs = Set(appliedSiblings.map(\.id))
+            pendingCompletion = completion
 
             runOperation(successMessageKey: "patch.applied_message") {
                 for candidate in appliedSiblings {
@@ -362,8 +511,23 @@ final class PatchProjectStore: ObservableObject {
             }
         } else if let receipt = DevicePatchService.latestReceipt(projectID: item.id) {
             pendingRestoredIDs = [item.id]
+            pendingCompletion = completion
             runOperation(successMessageKey: "patch.restored_message") {
                 try DevicePatchService.restore(receipt: receipt)
+            }
+        } else {
+            completion?(true)
+        }
+    }
+
+    func setEnabledForShortcut(
+        _ enabled: Bool,
+        for item: PatchLibraryItem,
+        group: PatchToggleGroup
+    ) async -> Bool {
+        await withCheckedContinuation { continuation in
+            setEnabled(enabled, for: item, group: group) { success in
+                continuation.resume(returning: success)
             }
         }
     }
@@ -483,6 +647,8 @@ final class PatchProjectStore: ObservableObject {
     }
 
     private func finishOperation(successMessageKey: String) {
+        let completion = pendingCompletion
+        pendingCompletion = nil
         switch successMessageKey {
         case "patch.applied_message":
             // Update the toggles in place instead of scanning every package and
@@ -511,13 +677,17 @@ final class PatchProjectStore: ObservableObject {
         default:
             alert = PatchStoreAlert(titleKey: "common.done", messageKey: successMessageKey)
         }
+        completion?(true)
     }
 
     private func failOperation(_ error: PatchPackageError) {
+        let completion = pendingCompletion
+        pendingCompletion = nil
         isBusy = false
         pendingAppliedID = nil
         pendingRestoredIDs = []
         present(error)
+        completion?(false)
     }
 
     private func failUnlock(_ error: PatchPackageError) {

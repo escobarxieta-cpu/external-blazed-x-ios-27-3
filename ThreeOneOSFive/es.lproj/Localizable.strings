@@ -214,3 +214,19 @@
 "settings.hide_license_type" = "Ocultar tipo de licencia";
 "settings.license_days_remaining" = "Tiempo restante";
 "settings.license_expires" = "Vence";
+
+"settings.aim_shortcuts_section" = "Atajos de iPhone";
+"settings.aim_shortcuts_show" = "Mostrar atajos en Aim Selección";
+"settings.aim_shortcuts_footer" = "Muestra u oculta las opciones de Atajos de iPhone en Aim Selección de ambos juegos.";
+"aim.shortcuts_section" = "Atajos de iPhone";
+"aim.shortcuts_hint" = "Crea un atajo para activar o desactivar esta opción.";
+"aim.shortcut_create_on" = "Atajo Activar";
+"aim.shortcut_create_off" = "Atajo Desactivar";
+"aim.shortcut_sheet_title" = "Crear Atajo";
+"aim.shortcut_sheet_message" = "El enlace para %@ (%@) se copió. Abre Atajos, añade la acción Abrir URL, pega el enlace y guarda.";
+"aim.shortcut_open" = "Abrir Atajos";
+"aim.shortcut_copy" = "Copiar enlace";
+"aim.shortcut_copied" = "Enlace copiado";
+"aim.shortcut_close" = "Cerrar";
+"aim.shortcut_action_on" = "activar";
+"aim.shortcut_action_off" = "desactivar";

@@ -12,6 +12,8 @@ struct SettingsView: View {
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var license: LicenseAuthState
     @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.english.rawValue
+    @AppStorage(AimShortcutPreferences.visibilityKey) private var aimShortcutsVisible = true
+    @State private var isAimShortcutsExpanded = false
     @State private var isLicenseExpanded = true
     @State private var isLicenseTierVisible = true
     @State private var isPairingReady = false
@@ -126,6 +128,20 @@ struct SettingsView: View {
                     }
                     .pickerStyle(.menu)
                     .settingsOptionRow()
+                }
+
+                Section {
+                    DisclosureGroup(isExpanded: $isAimShortcutsExpanded) {
+                        Toggle(isOn: $aimShortcutsVisible) {
+                            Label(language.text("settings.aim_shortcuts_show"), systemImage: "shortcuts")
+                        }
+                        .tint(AppTheme.accent)
+                    } label: {
+                        Label(language.text("settings.aim_shortcuts_section"), systemImage: "shortcuts")
+                    }
+                    .settingsOptionRow()
+                } footer: {
+                    Text(language.text("settings.aim_shortcuts_footer"))
                 }
 
                 Section(language.text("common.device")) {

@@ -547,12 +547,14 @@ private struct FreeFirePatchView: View {
     @State private var isLoading = true
     @State private var loadError: String?
     @State private var isGameAvailable: Bool
+    @State private var shortcutRequest: AimShortcutRequest?
+    @AppStorage(AimShortcutPreferences.visibilityKey) private var aimShortcutsVisible = true
     @ObservedObject private var feedbackCenter = AuraPatchFeedbackCenter.shared
     @Namespace private var patchTabNamespace
 
     init(game: FreeFireGame) {
         self.game = game
-        _store = StateObject(wrappedValue: PatchProjectStore(game: game))
+        _store = StateObject(wrappedValue: PatchProjectStoreRegistry.shared.store(for: game))
         _isGameAvailable = State(initialValue: game.canOpen())
     }
 
@@ -585,6 +587,20 @@ private struct FreeFirePatchView: View {
             locale: Locale(identifier: "en_US_POSIX")
         )
         .filter { $0.isLetter || $0.isNumber }
+    }
+
+    private func makeShortcutRequest(for item: PatchLibraryItem, enabled: Bool) -> AimShortcutRequest? {
+        let command = AimShortcutCommand(
+            game: game,
+            option: AimShortcutIdentifier.optionID(for: item),
+            enabled: enabled
+        )
+        guard let url = command.url else { return nil }
+        return AimShortcutRequest(
+            title: aimDisplayName(for: item),
+            enabled: enabled,
+            url: url
+        )
     }
 
     private func aimNameAliases(for name: String) -> Set<String> {
@@ -775,25 +791,34 @@ private struct FreeFirePatchView: View {
                             .redGlassPanel(radius: 15)
                         } else {
                             ForEach(aimItems) { item in
-                                if item.isLocked {
-                                    Button {
-                                        store.requestUnlock(for: item)
-                                    } label: {
-                                        LockedAimPatchCard(title: aimDisplayName(for: item))
+                                VStack(spacing: 8) {
+                                    if item.isLocked {
+                                        Button {
+                                            store.requestUnlock(for: item)
+                                        } label: {
+                                            LockedAimPatchCard(title: aimDisplayName(for: item))
+                                        }
+                                        .buttonStyle(RedPulseButtonStyle(cornerRadius: 15))
+                                        .disabled(store.isBusy || !isGameAvailable)
+                                    } else {
+                                        PatchToggleCard(
+                                            title: aimDisplayName(for: item),
+                                            systemImage: "scope",
+                                            code: String(format: "AIM-%02d", (aimItems.firstIndex(where: { $0.id == item.id }) ?? 0) + 1),
+                                            isOn: Binding(
+                                                get: { store.isApplied(item) },
+                                                set: { setPatchEnabled($0, for: item, group: aimToggleGroup) }
+                                            ),
+                                            disabled: store.isBusy || !isGameAvailable
+                                        )
                                     }
-                                    .buttonStyle(RedPulseButtonStyle(cornerRadius: 15))
-                                    .disabled(store.isBusy || !isGameAvailable)
-                                } else {
-                                    PatchToggleCard(
-                                        title: aimDisplayName(for: item),
-                                        systemImage: "scope",
-                                        code: String(format: "AIM-%02d", (aimItems.firstIndex(where: { $0.id == item.id }) ?? 0) + 1),
-                                        isOn: Binding(
-                                            get: { store.isApplied(item) },
-                                            set: { setPatchEnabled($0, for: item, group: aimToggleGroup) }
-                                        ),
-                                        disabled: store.isBusy || !isGameAvailable
-                                    )
+                                    if aimShortcutsVisible && !item.isLocked {
+                                        AimShortcutPanel { enabled in
+                                            guard let request = makeShortcutRequest(for: item, enabled: enabled) else { return }
+                                            UIPasteboard.general.string = request.url.absoluteString
+                                            shortcutRequest = request
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -889,6 +914,9 @@ private struct FreeFirePatchView: View {
         }
         .task {
             await loadPatchLibrary()
+        }
+        .sheet(item: $shortcutRequest) { request in
+            AimShortcutSheet(request: request)
         }
         .overlay {
             PatchActivityOverlay(
@@ -1138,6 +1166,148 @@ struct PatchOperationDialog: View {
         }
         .animation(.easeOut(duration: 0.18), value: alert.id)
         .accessibilityAddTraits(.isModal)
+    }
+}
+
+private struct AimShortcutRequest: Identifiable {
+    let id = UUID()
+    let title: String
+    let enabled: Bool
+    let url: URL
+}
+
+private struct AimShortcutPanel: View {
+    @Environment(\.appLanguage) private var language
+    let onCreate: (Bool) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "shortcuts")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(AppTheme.accent)
+                Text(language.text("aim.shortcuts_section").uppercased())
+                    .font(AppTheme.monoFontSmall)
+                    .tracking(1.2)
+                    .foregroundStyle(AppTheme.accentSoft)
+                Spacer(minLength: 0)
+            }
+            Text(language.text("aim.shortcuts_hint"))
+                .font(.caption2)
+                .foregroundStyle(.white.opacity(0.65))
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                shortcutButton(titleKey: "aim.shortcut_create_on", systemImage: "plus.circle.fill") {
+                    onCreate(true)
+                }
+                shortcutButton(titleKey: "aim.shortcut_create_off", systemImage: "minus.circle.fill") {
+                    onCreate(false)
+                }
+            }
+        }
+        .padding(12)
+        .redGlassPanel(radius: 14, glow: false)
+    }
+
+    private func shortcutButton(titleKey: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(language.text(titleKey), systemImage: systemImage)
+                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 9)
+                .background(AppTheme.accent.opacity(0.22), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(AppTheme.accent.opacity(0.55), lineWidth: 0.8)
+                }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct AimShortcutSheet: View {
+    @Environment(\.appLanguage) private var language
+    @Environment(\.openURL) private var openURL
+    @Environment(\.dismiss) private var dismiss
+    let request: AimShortcutRequest
+    @State private var copied = true
+
+    private var actionLabel: String {
+        language.text(request.enabled ? "aim.shortcut_action_on" : "aim.shortcut_action_off")
+    }
+
+    var body: some View {
+        ZStack {
+            AuraBackground()
+            VStack(spacing: 14) {
+                HStack(spacing: 10) {
+                    Image(systemName: "shortcuts")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundStyle(AppTheme.accent)
+                    Text(language.text("aim.shortcut_sheet_title"))
+                        .font(.headline.weight(.bold))
+                        .foregroundStyle(.white)
+                    Spacer(minLength: 0)
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.white.opacity(0.75))
+                            .padding(8)
+                            .background(Color.white.opacity(0.10), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                }
+                Text(language.text("aim.shortcut_sheet_message", request.title, actionLabel))
+                    .font(.footnote)
+                    .foregroundStyle(.white.opacity(0.78))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(request.url.absoluteString)
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .foregroundStyle(AppTheme.accentSoft)
+                    .textSelection(.enabled)
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                HStack(spacing: 10) {
+                    Button {
+                        UIPasteboard.general.string = request.url.absoluteString
+                        copied = true
+                    } label: {
+                        Label(
+                            language.text(copied ? "aim.shortcut_copied" : "aim.shortcut_copy"),
+                            systemImage: copied ? "checkmark.circle.fill" : "doc.on.doc"
+                        )
+                        .font(.caption.weight(.bold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 11)
+                        .background(Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    Button {
+                        if let url = URL(string: "shortcuts://create-shortcut") {
+                            openURL(url)
+                        }
+                    } label: {
+                        Label(language.text("aim.shortcut_open"), systemImage: "arrow.up.right")
+                            .font(.caption.weight(.bold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 11)
+                            .foregroundStyle(.white)
+                            .background(AppTheme.accent.opacity(0.82), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(18)
+        }
+        .presentationDetents([.medium])
     }
 }
 

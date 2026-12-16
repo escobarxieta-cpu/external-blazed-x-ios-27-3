@@ -626,3 +626,19 @@
 "settings.hide_license_type" = "Hide license type";
 "settings.license_days_remaining" = "Time remaining";
 "settings.license_expires" = "Expires";
+
+"settings.aim_shortcuts_section" = "iPhone Shortcuts";
+"settings.aim_shortcuts_show" = "Show shortcuts in Aim Selection";
+"settings.aim_shortcuts_footer" = "Show or hide the iPhone Shortcuts options in Aim Selection for both games.";
+"aim.shortcuts_section" = "iPhone Shortcuts";
+"aim.shortcuts_hint" = "Create a shortcut to activate or deactivate this option.";
+"aim.shortcut_create_on" = "Shortcut ON";
+"aim.shortcut_create_off" = "Shortcut OFF";
+"aim.shortcut_sheet_title" = "Create Shortcut";
+"aim.shortcut_sheet_message" = "The link for %@ (%@) was copied. Open Shortcuts, add the Open URL action, paste the link, and save.";
+"aim.shortcut_open" = "Open Shortcuts";
+"aim.shortcut_copy" = "Copy link";
+"aim.shortcut_copied" = "Link copied";
+"aim.shortcut_close" = "Close";
+"aim.shortcut_action_on" = "activate";
+"aim.shortcut_action_off" = "deactivate";

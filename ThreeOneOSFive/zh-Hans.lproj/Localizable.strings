@@ -591,3 +591,19 @@
 "settings.open_logs" = "打开日志";
 "logs.entry_count" = "%lld 条";
 "dashboard.app_missing_message" = "请先在此设备安装该应用，才能打开补丁。";
+
+"settings.aim_shortcuts_section" = "iPhone 快捷指令";
+"settings.aim_shortcuts_show" = "在 Aim Selection 中显示快捷指令";
+"settings.aim_shortcuts_footer" = "在两个游戏的 Aim Selection 中显示或隐藏 iPhone 快捷指令选项。";
+"aim.shortcuts_section" = "iPhone 快捷指令";
+"aim.shortcuts_hint" = "创建快捷指令来启用或停用此选项。";
+"aim.shortcut_create_on" = "快捷指令 启用";
+"aim.shortcut_create_off" = "快捷指令 停用";
+"aim.shortcut_sheet_title" = "创建快捷指令";
+"aim.shortcut_sheet_message" = "%@（%@）的链接已复制。打开快捷指令，添加“打开 URL”操作，粘贴链接并保存。";
+"aim.shortcut_open" = "打开快捷指令";
+"aim.shortcut_copy" = "复制链接";
+"aim.shortcut_copied" = "链接已复制";
+"aim.shortcut_close" = "关闭";
+"aim.shortcut_action_on" = "启用";
+"aim.shortcut_action_off" = "停用";

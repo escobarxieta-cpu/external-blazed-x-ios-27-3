@@ -590,3 +590,19 @@
 "settings.open_logs" = "Mở nhật ký";
 "logs.entry_count" = "%lld mục";
 "dashboard.app_missing_message" = "Cài app trên thiết bị này để mở patch.";
+
+"settings.aim_shortcuts_section" = "Phím tắt iPhone";
+"settings.aim_shortcuts_show" = "Hiện phím tắt trong Aim Selection";
+"settings.aim_shortcuts_footer" = "Hiện hoặc ẩn các tùy chọn Phím tắt iPhone trong Aim Selection cho cả hai game.";
+"aim.shortcuts_section" = "Phím tắt iPhone";
+"aim.shortcuts_hint" = "Tạo phím tắt để bật hoặc tắt tùy chọn này.";
+"aim.shortcut_create_on" = "Phím tắt Bật";
+"aim.shortcut_create_off" = "Phím tắt Tắt";
+"aim.shortcut_sheet_title" = "Tạo phím tắt";
+"aim.shortcut_sheet_message" = "Đã sao chép liên kết cho %@ (%@). Mở Phím tắt, thêm hành động Mở URL, dán liên kết và lưu.";
+"aim.shortcut_open" = "Mở Phím tắt";
+"aim.shortcut_copy" = "Sao chép liên kết";
+"aim.shortcut_copied" = "Đã sao chép liên kết";
+"aim.shortcut_close" = "Đóng";
+"aim.shortcut_action_on" = "bật";
+"aim.shortcut_action_off" = "tắt";

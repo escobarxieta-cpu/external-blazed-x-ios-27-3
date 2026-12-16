@@ -183,3 +183,19 @@
 "settings.open_logs" = "Abrir logs";
 "logs.entry_count" = "%lld entradas";
 "dashboard.app_missing_message" = "Instale o app neste dispositivo para abrir os patches.";
+
+"settings.aim_shortcuts_section" = "Atalhos do iPhone";
+"settings.aim_shortcuts_show" = "Mostrar atalhos em Aim Seleção";
+"settings.aim_shortcuts_footer" = "Mostra ou oculta as opções de Atalhos do iPhone em Aim Seleção nos dois jogos.";
+"aim.shortcuts_section" = "Atalhos do iPhone";
+"aim.shortcuts_hint" = "Crie um atalho para ativar ou desativar esta opção.";
+"aim.shortcut_create_on" = "Atalho Ativar";
+"aim.shortcut_create_off" = "Atalho Desativar";
+"aim.shortcut_sheet_title" = "Criar Atalho";
+"aim.shortcut_sheet_message" = "O link para %@ (%@) foi copiado. Abra Atalhos, adicione a ação Abrir URL, cole o link e salve.";
+"aim.shortcut_open" = "Abrir Atalhos";
+"aim.shortcut_copy" = "Copiar link";
+"aim.shortcut_copied" = "Link copiado";
+"aim.shortcut_close" = "Fechar";
+"aim.shortcut_action_on" = "ativar";
+"aim.shortcut_action_off" = "desativar";

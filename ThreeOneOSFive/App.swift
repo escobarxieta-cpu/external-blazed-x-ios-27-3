@@ -108,7 +108,13 @@ struct ThreeOneOSFiveApp: App {
                 )
             }
             .onOpenURL { url in
-                patchDraftCoordinator.presentImport(url)
+                if let command = AimShortcutCommand(url: url) {
+                    Task { @MainActor in
+                        await AimShortcutService.execute(command)
+                    }
+                } else {
+                    patchDraftCoordinator.presentImport(url)
+                }
             }
             .onAppear {
                 appState.evaluateRuntimeSecurity()
