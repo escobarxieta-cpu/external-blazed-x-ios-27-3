@@ -1,3 +1,9 @@
-head: 23b747a43de4a8ad951b458f8b35731df7923de7
+head: a4ca64b06d724bc490686b08ebed5d1c851bba57
 --- errors
-/Users/runner/work/external-blazed-x-ios-27-3/external-blazed-x-ios-27-3/ThreeOneOSFive/views/PatchProjectsView.swift:405:37: error: missing arguments for parameters 'busy', 'feedback', 'onDismiss' in call
+/Users/runner/work/external-blazed-x-ios-27-3/external-blazed-x-ios-27-3/ThreeOneOSFive/exploit/worse_query.m:135:11: error: initializing 'void *' with an expression of incompatible type 'void'
+/Users/runner/work/external-blazed-x-ios-27-3/external-blazed-x-ios-27-3/ThreeOneOSFive/exploit/worse_query.m:142:37: error: called object type 'container_copy_sandbox_token_fn' (aka 'char **') is not a function or function pointer
+/Users/runner/work/external-blazed-x-ios-27-3/external-blazed-x-ios-27-3/ThreeOneOSFive/exploit/worse_query.m:214:18: error: use of undeclared identifier 'idToPaths'; did you mean 'idToPath'?
+/Users/runner/work/external-blazed-x-ios-27-3/external-blazed-x-ios-27-3/ThreeOneOSFive/exploit/worse_query.m:234:46: error: expected expression
+/Users/runner/work/external-blazed-x-ios-27-3/external-blazed-x-ios-27-3/ThreeOneOSFive/exploit/worse_query.m:39:47: error: expected ')'
+/Users/runner/work/external-blazed-x-ios-27-3/external-blazed-x-ios-27-3/ThreeOneOSFive/exploit/worse_query.m:40:47: error: expected ';' after top level declarator
+/Users/runner/work/external-blazed-x-ios-27-3/external-blazed-x-ios-27-3/ThreeOneOSFive/exploit/worse_query.m:83:42: error: used type 'container_query_free_fn' (aka 'void (*(void *))') where arithmetic or pointer type is required
