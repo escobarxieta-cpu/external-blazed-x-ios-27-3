@@ -1,0 +1,56 @@
+name: Apply ContentView Fix
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.trigger_cv_fix'
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Fix ContentView
+        run: |
+          git show f4139c2:ThreeOneOSFive/ContentView.swift > ThreeOneOSFive/ContentView.swift
+          python3 << 'PYEOF'
+          path = "ThreeOneOSFive/ContentView.swift"
+          with open(path, "r") as f:
+              content = f.read()
+          old = """                                    if aimShortcutsVisible && !item.isLocked {
+                                        AimShortcutPanel { enabled in
+                                            guard let request = makeShortcutRequest(for: item, enabled: enabled) else { return }
+                                            UIPasteboard.general.string = request.url.absoluteString
+                                            shortcutRequest = request
+                                        }
+                                    }
+"""
+          if old in content:
+              content = content.replace(old, "\n")
+              with open(path, "w") as f:
+                  f.write(content)
+              print("Fixed: removed AimShortcutPanel block")
+          else:
+              print("Pattern not found")
+          PYEOF
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ThreeOneOSFive/ContentView.swift
+          if git diff --cached --quiet; then
+            echo "No changes"
+          else
+            git commit -m "Remove AimShortcutPanel block from FreeFirePatchView"
+            git push origin main
+          fi
+      - name: Remove trigger
+        run: |
+          git rm -f .trigger_cv_fix || true
+          git commit -m "Remove trigger" || true
+          git push origin main || true
