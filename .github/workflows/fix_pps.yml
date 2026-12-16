@@ -1,0 +1,22 @@
+name: Fix PatchProjectStore
+on: workflow_dispatch
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Restore file from good commit
+        run: |
+          git show 1be681b:ThreeOneOSFive/helpers/PatchProjectStore.swift > ThreeOneOSFive/helpers/PatchProjectStore.swift
+          sed -i 's/reportsSuccess: bool = false/reportsSuccess: Bool = false/' ThreeOneOSFive/helpers/PatchProjectStore.swift
+          grep -n "reportsSuccess: Bool" ThreeOneOSFive/helpers/PatchProjectStore.swift
+      - name: Commit and push
+        run: |
+          git config user.name "escobarxieta-cpu"
+          git config user.email "escobarxieta@gmail.com"
+          git add ThreeOneOSFive/helpers/PatchProjectStore.swift
+          git commit -m "Restore PatchProjectStore with Bool fix"
+          git push origin main
