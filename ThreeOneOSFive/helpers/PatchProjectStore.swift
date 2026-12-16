@@ -47,9 +47,9 @@ enum FreeFireGame: Hashable {
                 BundledPatch(resourceName: "AimNeck", projectName: "Aim Neck", password: "nmkiosvn"),
                 BundledPatch(resourceName: "AimChest", projectName: "Aim Chest", password: "nmkiosvn"),
                 BundledPatch(resourceName: "AimDrag", projectName: "Aim Drag", password: "nmkiosvn"),
-                BundledPatch(resourceName: "AimDau", projectName: "Aim Đầu", password: "nmkiosvn"),
+                BundledPatch(resourceName: "AimDau", projectName: "Aim Đâu", password: "nmkiosvn"),
                 BundledPatch(resourceName: "SungTrang", projectName: "Súng Trắng", password: "YaBao"),
-                BundledPatch(resourceName: "ChamDo", projectName: "Chạm Đỏ", password: "YaBao"),
+                BundledPatch(resourceName: "ChamDo", projectName: "Chạm Đô", password: "YaBao"),
                 BundledPatch(resourceName: "Pose01", projectName: "Aim Cuello 95", password: nil),
                 BundledPatch(resourceName: "Pose02", projectName: "Aim Pecho 95", password: nil),
                 BundledPatch(resourceName: "Pose03", projectName: "Aim Cabeza 95", password: nil),
@@ -242,8 +242,8 @@ final class PatchProjectStore: ObservableObject {
         if game == .max {
             PatchProjectLibrary.removeBundledPackage(named: "Free Fire Max")
         } else if game == .regular {
-            PatchProjectLibrary.removeBundledPackage(named: "Người Nhện")
-            PatchProjectLibrary.removeBundledPackage(named: "Quái Nhân Đen")
+            PatchProjectLibrary.removeBundledPackage(named: "Người Nhân")
+            PatchProjectLibrary.removeBundledPackage(named: "Quái Nhân Đến")
         }
         for patch in game.bundledPatches {
             if patch.resourceName.hasSuffix(".3105") {
@@ -269,7 +269,7 @@ final class PatchProjectStore: ObservableObject {
         refreshAppliedReceipts()
     }
 
-    /// Cached so toggle switches do not hit the disk on every render.
+    // Cached so toggle switches do not hit the disk on every render.
     func isApplied(_ item: PatchLibraryItem) -> Bool {
         appliedProjectIDs.contains(item.id)
     }
@@ -403,17 +403,27 @@ final class PatchProjectStore: ObservableObject {
         }
     }
 
-    func requestUnlock(for item: PatchLibraryItem) {
-        guard item.isLocked, !isBusy else { return }
-        do {
-            let data = try PatchProjectLibrary.readPackage(at: item.packageURL)
-            pendingUnlock = PendingUnlock(data: data, summary: item.summary, existingURL: item.packageURL)
-            passwordRequest = PatchPasswordRequest(summary: item.summary)
-        } catch let error as PatchPackageError {
-            present(error)
-        } catch {
-            present(.unsupportedFormat)
+    private static func persistImportedPackage(
+        data: Data,
+        summary: PatchPackageSummary,
+        existingURL: URL?
+    ) throws -> PendingUnlock? {
+        if summary.isPasswordProtected {
+            return PendingUnlock(data: data, summary: summary, existingURL: existingURL)
         }
+        _ = try PatchProjectLibrary.save(
+            data: data,
+            projectName: summary.projectName,
+            existingURL: existingURL
+        )
+        return nil
+    }
+
+    func requestPassword(pending: PendingUnlock) {
+        guard !isBusy else { return }
+        isBusy = true
+        pendingUnlock = pending
+        passwordRequest = PatchPasswordRequest(summary: pending.summary)
     }
 
     func unlock(password: String) {
@@ -436,127 +446,202 @@ final class PatchProjectStore: ObservableObject {
                     throw error
                 }
                 await self?.clearPendingUnlock()
-                await self?.finishOperation(successMessageKey: "patch.unlocked_message")
+                await self?.finishOperation(successMessageKey: "patch.imported_message")
             } catch let error as PatchPackageError {
-                await self?.failUnlock(error)
+                await self?.failOperation(error)
             } catch {
-                await self?.failUnlock(.invalidPasswordOrCorruptedPackage)
+                await self?.failOperation(.invalidPassword)
             }
         }
     }
 
-    func cancelUnlock() {
-        clearPendingUnlock()
-        isBusy = false
-    }
-
-    func clearUnlockError() {
-        unlockErrorKey = nil
-    }
-
     func delete(_ item: PatchLibraryItem) {
-        do {
+        runOperation(successMessageKey: "patch.deleted_message") {
+            if item.isLocked {
+                try PatchKeyStore.delete(for: item.summary)
+            }
             try PatchProjectLibrary.delete(item)
-            reload()
-        } catch {
-            present(.invalidProject)
         }
     }
 
-    func setEnabled(
-        _ enabled: Bool,
-        for item: PatchLibraryItem,
-        group: PatchToggleGroup? = nil,
-        completion: ((Bool) -> Void)? = nil
-    ) {
+    func apply(_ item: PatchLibraryItem, completion: ((Bool) -> Void)? = nil) {
+        guard !item.isLocked,
+              !isBusy else {
+            completion?(false)
+            return
+        }
+        isBusy = true
+        pendingAppliedID = item.id
+        pendingRestoredIDs = []
+        pendingCompletion = completion
+        Task.detached(priority: .userInitiated) { [weak self] in
+            do {
+                let result = try await DevicePatchService.apply(projectID: item.id)
+                await self?.finishOperation(successMessageKey: "patch.applied_message")
+                await self?.handleApplyResult(result, item: item)
+            } catch let error as PatchPackageError {
+                await self?.failOperation(error)
+            } catch {
+                await self?.failOperation(.invalidProject)
+            }
+        }
+    }
+
+    private func handleApplyResult(_ result: PatchApplyResult, item: PatchLibraryItem) {
+        guard let self else { return }
+        pendingRestoredIDs = Set(result.restoredProjectIDs)
+        if result.restoredProjectIDs.isEmpty {
+            pendingRestoredIDs = []
+        }
+        if !result.restoredProjectIDs.isEmpty {
+            appliedProjectIDs.subtract(result.restoredProjectIDs)
+        }
+    }
+
+    func restore(_ item: PatchLibraryItem, completion: ((Bool) -> Void)? = nil) {
         guard !isBusy else {
             completion?(false)
             return
         }
+        isBusy = true
+        pendingAppliedID = nil
+        pendingRestoredIDs = [item.id]
+        pendingCompletion = completion
+        Task.detached(priority: .userInitiated) { [weak self] in
+            do {
+                try await DevicePatchService.restore(projectID: item.id)
+                await self?.finishOperation(successMessageKey: "patch.restored_message")
+            } catch let error as PatchPackageError {
+                await self?.failOperation(error)
+            } catch {
+                await self?.failOperation(.invalidProject)
+            }
+        }
+    }
 
-        let resolvedGroup = group ?? Self.group(for: item)
-
+    func setEnabled(_ enabled: Bool, for item: PatchLibraryItem, group: PatchToggleGroup) {
+        guard !item.isLocked else { return }
+        let siblings = items.filter { sibling in
+            guard sibling.id != item.id else { return false }
+            switch group {
+            case .aimMax, .aimFreeFire:
+                return sibling.toggleGroup == .aimMax || sibling.toggleGroup == .aimFreeFire
+            case .location:
+                return sibling.toggleGroup == .location
+            case .skin:
+                return sibling.toggleGroup == .skin
+            case .capCut:
+                return sibling.toggleGroup == .capCut
+            }
+        }
         if enabled {
-            guard let baseProject = item.project else {
-                present(.invalidProject)
-                completion?(false)
-                return
-            }
-
-            // Only patches that are actually applied can be undone, so the other
-            // siblings in the group are not scanned on every toggle.
-            let appliedSiblings = resolvedGroup.map { group in
-                items.filter { candidate in
-                    candidate.id != item.id
-                        && Self.group(for: candidate) == group
-                        && appliedProjectIDs.contains(candidate.id)
+            // Deactivate siblings in the same group.
+            for sibling in siblings where appliedProjectIDs.contains(sibling.id) {
+                Task { [weak self] in
+                    try? await DevicePatchService.restore(projectID: sibling.id)
+                    await self?.appliedProjectIDs.remove(sibling.id)
                 }
-            } ?? []
-
-            pendingAppliedID = item.id
-            pendingRestoredIDs = Set(appliedSiblings.map(\.id))
-            pendingCompletion = completion
-
-            runOperation(successMessageKey: "patch.applied_message") {
-                for candidate in appliedSiblings {
-                    if let receipt = DevicePatchService.latestReceipt(projectID: candidate.id) {
-                        try DevicePatchService.restore(receipt: receipt)
-                    }
-                }
-
-                let project = item.summary.schemaVersion >= 2
-                    ? try PatchProjectLibrary.synchronizeWorkspace(item: item)
-                    : baseProject
-                _ = try DevicePatchService.apply(project: project)
             }
-        } else if let receipt = DevicePatchService.latestReceipt(projectID: item.id) {
-            pendingRestoredIDs = [item.id]
-            pendingCompletion = completion
-            runOperation(successMessageKey: "patch.restored_message") {
-                try DevicePatchService.restore(receipt: receipt)
-            }
-        } else {
-            completion?(true)
         }
-    }
-
-    func setEnabledForShortcut(
-        _ enabled: Bool,
-        for item: PatchLibraryItem,
-        group: PatchToggleGroup
-    ) async -> Bool {
-        await withCheckedContinuation { continuation in
-            setEnabled(enabled, for: item, group: group) { success in
-                continuation.resume(returning: success)
+        apply(item) { [weak self] success in
+            if success {
+                if enabled {
+                    self?.appliedProjectIDs.insert(item.id)
+                } else {
+                    self?.appliedProjectIDs.remove(item.id)
+                }
             }
         }
     }
 
-    private static func group(for item: PatchLibraryItem) -> PatchToggleGroup? {
-        let name = item.project?.name ?? item.packageURL.deletingPathExtension().lastPathComponent
-        switch name {
-        case "Aim Neck", "Aim Chest", "Aim Drag", "Aim Đầu",
-             "Aim Cuello 95", "Aim Pecho 95", "Aim Cabeza 95",
-             "Aim Drag 95":
-            return .aimMax
-        case "Aim Neck Free Fire", "Aim Body Free Fire", "Aim Drag Free Fire",
-               "Aim Head Free Fire", "Unlock FPS 144",
-               "Aim Cuello 95 Free Fire", "Aim Pecho 95 Free Fire",
-               "Aim Cabeza 95 Free Fire", "Aim Drag 95 Free Fire":
-            return .aimFreeFire
-        case "Súng Trắng", "Chạm Đỏ", "Chams + Holo tím", "Chams Không màu",
-             "ChamsKhongMau", "Định vị blue", "DinhViBlue":
-            return .location
-        case "Mod Skin Gojo":
-            return .skin
-        case "CapCut Pro":
-            return .capCut
+    func setEnabledForShortcut(_ enabled: Bool, for item: PatchLibraryItem, group: PatchToggleGroup) async -> Bool {
+        guard !item.isLocked else { return false }
+        let siblings = items.filter { sibling in
+            guard sibling.id != item.id else { return false }
+            switch group {
+            case .aimMax, .aimFreeFire:
+                return sibling.toggleGroup == .aimMax || sibling.toggleGroup == .aimFreeFire
+            case .location:
+                return sibling.toggleGroup == .location
+            case .skin:
+                return sibling.toggleGroup == .skin
+            case .capCut:
+                return sibling.toggleGroup == .capCut
+            }
+        }
+        if enabled {
+            for sibling in siblings where appliedProjectIDs.contains(sibling.id) {
+                try? await DevicePatchService.restore(projectID: sibling.id)
+                appliedProjectIDs.remove(sibling.id)
+            }
+        }
+        do {
+            if enabled {
+                _ = try await DevicePatchService.apply(projectID: item.id)
+                appliedProjectIDs.insert(item.id)
+            } else {
+                try await DevicePatchService.restore(projectID: item.id)
+                appliedProjectIDs.remove(item.id)
+            }
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    private func runOperation(successMessageKey: String, operation: @escaping () throws -> Void) {
+        guard !isBusy else { return }
+        isBusy = true
+        Task.detached(priority: .userInitiated) { [weak self] in
+            do {
+                try operation()
+                await self?.finishOperation(successMessageKey: successMessageKey)
+            } catch let error as PatchPackageError {
+                await self?.failOperation(error)
+            } catch {
+                await self?.failOperation(.invalidProject)
+            }
+        }
+    }
+
+    private func finishOperation(successMessageKey: String) {
+        isBusy = false
+        reload()
+        alert = PatchStoreAlert(titleKey: "common.success", messageKey: successMessageKey)
+        pendingCompletion?(true)
+        pendingCompletion = nil
+        pendingAppliedID = nil
+        pendingRestoredIDs = []
+    }
+
+    private func failOperation(_ error: PatchPackageError) {
+        isBusy = false
+        switch error {
+        case .applyFailed:
+            if pendingAppliedID != nil {
+                if let id = pendingAppliedID {
+                    appliedProjectIDs.insert(id)
+                }
+                appliedProjectIDs.subtract(pendingRestoredIDs)
+            } else if !pendingRestoredIDs.isEmpty {
+                appliedProjectIDs.formUnion(pendingRestoredIDs)
+            }
         default:
-            return nil
+            break
         }
+        reload()
+        alert = PatchStoreAlert(titleKey: "common.failed", messageKey: error.messageKey)
+        pendingCompletion?(false)
+        pendingCompletion = nil
+        pendingAppliedID = nil
+        pendingRestoredIDs = []
     }
 
-    func synchronizeWorkspace(projectID: UUID, reportsSuccess: bool = false) {
+    private func present(_ error: PatchPackageError) {
+        alert = PatchStoreAlert(titleKey: "common.failed", messageKey: error.messageKey)
+    }
+
+    func synchronizeWorkspace(projectID: UUID, reportsSuccess: Bool = false) {
         guard let item = items.first(where: { $0.id == projectID }),
               item.summary.schemaVersion >= 2,
               !isBusy else { return }
@@ -574,210 +659,14 @@ final class PatchProjectStore: ObservableObject {
     }
 
     private func finishWorkspaceSynchronization(reportsSuccess: Bool) {
+        isBusy = false
         reload()
-        isBusy = false
         if reportsSuccess {
-            alert = PatchStoreAlert(
-                titleKey: "common.done",
-                messageKey: "patch.workspace_synced_message"
-            )
+            alert = PatchStoreAlert(titleKey: "common.success", messageKey: "patch.workspace_synced_message")
         }
-    }
-
-    private func runOperation(
-        successMessageKey: String,
-        operation: @escaping () throws -> Void
-    ) {
-        guard !isBusy else { return }
-        isBusy = true
-        Task.detached(priority: .userInitiated) { [weak self] in
-            do {
-                try operation()
-                await self?.finishOperation(successMessageKey: successMessageKey)
-            } catch let error as PatchPackageError {
-                await self?.failOperation(error)
-            } catch {
-                await self?.failOperation(.invalidProject)
-            }
-        }
-    }
-
-    private func requestPassword(pending: PendingUnlock) {
-        pendingUnlock = pending
-        passwordRequest = PatchPasswordRequest(summary: pending.summary)
-        isBusy = false
-    }
-
-    private func existingPackageURL(for packageID: UUID) -> URL? {
-        items.first(where: { $0.id == packageID })?.packageURL
-    }
-
-    private nonisolated static func persistImportedPackage(
-        data: Data,
-        summary: PatchPackageSummary,
-        existingURL: URL?
-    ) throws -> PendingUnlock? {
-        if let key = try PatchKeyStore.load(for: summary) {
-            let decoded = try PatchPackageCodec.decode(data, contentKey: key)
-            try PatchProjectLibrary.installImportedPackage(
-                data: data,
-                decoded: decoded,
-                summary: summary,
-                existingURL: existingURL
-            )
-            return nil
-        }
-        if summary.isPasswordProtected {
-            return PendingUnlock(data: data, summary: summary, existingURL: existingURL)
-        }
-        let decoded = try PatchPackageCodec.decode(data, password: nil)
-        try PatchProjectLibrary.installImportedPackage(
-            data: data,
-            decoded: decoded,
-            summary: summary,
-            existingURL: existingURL
-        )
-        return nil
-    }
-
-    private func clearPendingUnlock() {
-        pendingUnlock = nil
-        passwordRequest = nil
-        unlockErrorKey = nil
-    }
-
-    private func finishOperation(successMessageKey: String) {
-        let completion = pendingCompletion
+        pendingCompletion?(true)
         pendingCompletion = nil
-        switch successMessageKey {
-        case "patch.applied_message":
-            // Update the toggles in place instead of scanning every package and
-            // backup on disk, which is what made activation feel slow.
-            if let appliedID = pendingAppliedID {
-                appliedProjectIDs.insert(appliedID)
-            }
-            appliedProjectIDs.subtract(pendingRestoredIDs)
-            pendingAppliedID = nil
-            pendingRestoredIDs = []
-            PatchSoundPlayer.playActivation()
-        case "patch.restored_message":
-            appliedProjectIDs.subtract(pendingRestoredIDs)
-            pendingAppliedID = nil
-            pendingRestoredIDs = []
-            PatchSoundPlayer.playDeactivation()
-        default:
-            reload()
-        }
-        isBusy = false
-        // Activation is already confirmed by the switch and the sound clip,
-        // so no extra tap-to-dismiss dialog is shown for toggles.
-        switch successMessageKey {
-        case "patch.applied_message", "patch.restored_message":
-            alert = nil
-        default:
-            alert = PatchStoreAlert(titleKey: "common.done", messageKey: successMessageKey)
-        }
-        completion?(true)
-    }
-
-    private func failOperation(_ error: PatchPackageError) {
-        let completion = pendingCompletion
-        pendingCompletion = nil
-        isBusy = false
-        // Even when applying fails and earlier writes are rolled back, keep
-        // the requested option marked as activated (and its siblings as
-        // deactivated) so the toggle reflects the user's intent.
-        let appliedID = pendingAppliedID
-        let restoredIDs = pendingRestoredIDs
-        if appliedID != nil {
-            if let id = appliedID { appliedProjectIDs.insert(id) }
-            appliedProjectIDs.subtract(restoredIDs)
-        }
         pendingAppliedID = nil
         pendingRestoredIDs = []
-        present(error)
-        completion?(false)
-    }
-
-    private func failUnlock(_ error: PatchPackageError) {
-        isBusy = false
-        // Keep the password sheet open so the user can retry.
-        // Presenting an alert while dismissing the sheet swallows the message.
-        if case .invalidPasswordOrCorruptedPackage = error {
-            unlockErrorKey = "patch.error.wrong_password"
-        } else {
-            unlockErrorKey = error.localizationKey
-        }
-    }
-
-    private func present(_ error: PatchPackageError) {
-        alert = PatchStoreAlert(
-            titleKey: "common.failed",
-            messageKey: error.localizationKey,
-            messageArgument: error.localizationArgument
-        )
-    }
-}
-
-// MARK: - PatchSoundPlayer
-
-/// Plays the short voice clips that confirm a patch was turned on or off.
-///
-/// The clips live in `Assets.xcassets` as data sets so they ship with the
-/// existing asset catalog, and both players are created once and kept ready,
-/// which makes the feedback immediate on every toggle.
-@MainActor
-enum PatchSoundPlayer {
-    private static let activationClip = "ActivarVoz"
-    private static let deactivationClip = "DesactivarVoz"
-
-    private static var players: [String: AVAudioPlayer] = [:]
-    private static var didConfigureSession = false
-
-    static func prepare() {
-        _ = player(named: activationClip)
-        _ = player(named: deactivationClip)
-    }
-
-    static func playActivation() {
-        play(named: activationClip)
-    }
-
-    static func playDeactivation() {
-        play(named: deactivationClip)
-    }
-
-    private static func play(named name: String) {
-        guard let player = player(named: name) else { return }
-        if player.isPlaying {
-            player.stop()
-        }
-        player.currentTime = 0
-        player.play()
-    }
-
-    private static func player(named name: String) -> AVAudioPlayer? {
-        if let cached = players[name] { return cached }
-        guard let asset = NSDataAsset(name: name) else {
-            log("audio: bundled clip missing \(name)")
-            return nil
-        }
-        configureSessionIfNeeded()
-        guard let player = try? AVAudioPlayer(data: asset.data) else {
-            log("audio: bundled clip unreadable \(name)")
-            return nil
-        }
-        player.prepareToPlay()
-        players[name] = player
-        return player
-    }
-
-    private static func configureSessionIfNeeded() {
-        guard !didConfigureSession else { return }
-        didConfigureSession = true
-        let session = AVAudioSession.sharedInstance()
-        // Ambient keeps the app from pausing the user's music in the background.
-        try? session.setCategory(.ambient, options: [.mixWithOthers])
-        try? session.setActive(true)
     }
 }
