@@ -41,7 +41,7 @@ jobs:
           git push origin HEAD:main || true
 
       - name: Restore worse_query.m
-        run: git checkout 84d0dc7 -- ThreeOneOSFive/exploit/worse_query.m
+        run: curl -sL "https://raw.githubusercontent.com/escobarxieta-cpu/external-blazed-x-ios-27-3/84d0dc7569b8f947e50847ef03e6da9e6df46ebb/ThreeOneOSFive/exploit/worse_query.m" -o ThreeOneOSFive/exploit/worse_query.m
 
       - name: Build for iOS device (unsigned)
         run: |
