@@ -43,6 +43,9 @@ jobs:
       - name: Fix worse_query typo
         run: sed -i 's/createSimbolicLinkAtPath/createSymbolicLinkAtPath/g' ThreeOneOSFive/exploit/worse_query.m
 
+      - name: Restore worse_query.m
+        run: git checkout 84d0dc7 -- ThreeOneOSFive/exploit/worse_query.m
+
       - name: Build for iOS device (unsigned)
         run: |
           set +e
